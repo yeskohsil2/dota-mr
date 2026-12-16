@@ -20,5 +20,9 @@ export const vInit = (raw: string, token: string) => {
       photo_url: z.string().url().optional()
     })
     .parse(JSON.parse(p.get('user') ?? 'null'))
-  return { id: String(u.id), name: u.username ? '@' + u.username : u.first_name, photo: u.photo_url }
+  return {
+    id: String(u.id),
+    name: u.username ? '@' + u.username : u.first_name,
+    photo: u.photo_url?.startsWith('https://') ? u.photo_url : null
+  }
 }

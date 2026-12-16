@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, Box, X, Star } from 'lucide-react'
-import { unit } from '@/idx'
+import { unit, type Snap } from '@/idx'
 import { open, hpt, fmt, tr } from './data'
 export const Ton = ({ size = 17 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" aria-label="TON">
@@ -167,5 +167,19 @@ export const Chart = ({ line, mini = false }: { line: number[]; mini?: boolean }
         </small>
       )}
     </div>
+  )
+}
+
+export const Avatar = ({ u }: { u: Snap['u'] }) => {
+  const [bad, fail] = useState('')
+  const initial = Array.from(u.name.replace(/^@/, '').trim())[0]?.toUpperCase() ?? '•'
+  return (
+    <span className="tg-avatar">
+      {u.photo && u.photo !== bad ? (
+        <img src={u.photo} alt="" referrerPolicy="no-referrer" onError={() => fail(u.photo ?? '')} />
+      ) : (
+        initial
+      )}
+    </span>
   )
 }

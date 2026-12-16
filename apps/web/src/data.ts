@@ -28,7 +28,8 @@ export const hpt = (v: 'light' | 'medium' | 'select' | 'success' | 'error' = 'li
   else h.impactOccurred(v)
 }
 export const nav = (tab: number) => {
-  set({ dir: Math.sign(tab - useMS.getState().tab), tab, sheet: '' })
+  const order = [2, 3, 5, 0, 1, 4]
+  set({ dir: Math.sign(order.indexOf(tab) - order.indexOf(useMS.getState().tab)), tab, sheet: '' })
   hpt('medium')
 }
 export const err = (e: unknown) => {

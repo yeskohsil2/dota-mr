@@ -16,7 +16,7 @@ try {
     await p.screenshot({ path: '/tmp/' + f + '.png' })
   }
   await p.locator('.glyph').first().waitFor()
-  assert.equal(await p.locator('.glyph').count(), 5)
+  assert.equal(await p.locator('.glyph').count(), 3)
   await screen('market2')
   await click('Каталог')
   await p.locator('.tile').first().waitFor()
@@ -36,11 +36,45 @@ try {
   await click('Hoarse Horse')
   await screen('horse2')
   await p.keyboard.press('Escape')
-  for (const i of [1, 2, 3, 4, 0]) {
+  for (const i of [2, 0, 1]) {
     await p.getByRole('tab').nth(i).click()
     await p.waitForTimeout(320)
     assert.equal(await p.getByRole('tab').nth(i).getAttribute('aria-selected'), 'true')
   }
+  await p.getByRole('button', { name: 'Другое' }).click()
+  await click('Активность')
+  await p.locator('h1').filter({ hasText: 'Активность' }).waitFor()
+  await p.locator('.account').click()
+  await p.locator('h1').filter({ hasText: 'Профиль' }).waitFor()
+  await p.waitForTimeout(400)
+  assert.equal(await p.locator('.account .tg-avatar').textContent(), 'А')
+  await p.getByRole('tab', { name: 'Главная' }).click()
+  await screen('home')
+  for (const width of [320, 390, 440]) {
+    await p.setViewportSize({ width, height: 844 })
+    assert(await p.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+    assert(await p.locator('.dock button').evaluateAll(btns => btns.every(b => b.scrollWidth <= b.clientWidth + 1)))
+  }
+  await p.locator('.heart').first().click()
+  await p.waitForFunction(() => !!localStorage.dm)
+  const photo = async src => {
+    await p.evaluate(src => {
+      const d = JSON.parse(localStorage.dm)
+      d.u.photo = src
+      localStorage.dm = JSON.stringify(d)
+    }, src)
+    await p.reload()
+  }
+  await photo('/icon.png')
+  await p.locator('.account img').waitFor()
+  assert(
+    await p.locator('.account img').evaluate(async img => {
+      await img.decode()
+      return img.naturalWidth === 180
+    })
+  )
+  await photo('data:image/png;base64,AA==')
+  await p.waitForFunction(() => document.querySelector('.account .tg-avatar')?.textContent === 'А')
   assert.deepEqual(errors, [])
 } finally {
   await b.close()

@@ -4,12 +4,12 @@ import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { TonConnectUIProvider } from '@tonconnect/ui-react'
 import { Toaster } from '@yusufceng1z/ding-react'
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion'
-import { ChevronUp, ChevronDown, Plus, RotateCw } from 'lucide-react'
-import { useMS, q, tg, demo, refresh, snap, stats, open, name, fmt, hpt, type St } from './data'
+import { ChevronUp, ChevronDown, Plus, RotateCw, CirclePlus, Zap, ChevronRight } from 'lucide-react'
+import { useMS, q, tg, demo, refresh, snap, stats, open, name, fmt, hpt, nav, tr, type St } from './data'
 import { Money, BSheet } from './ui'
 import { WalletBtn, Acc, Funds, Inventory, Activity, useProof } from './acc'
 import { NBar } from './nav'
-import { Mkt } from './mkt'
+import { Mkt, NCard } from './mkt'
 import { Detail } from './detail'
 import { Adm } from './adm'
 import '@fontsource-variable/inter'
@@ -41,7 +41,7 @@ const App = () => {
     [hide, fade] = useState(false),
     [scroll, glass] = useState(false),
     reduce = useReducedMotion()
-  const pos = useRef([0, 0, 0, 0, 0]),
+  const pos = useRef([0, 0, 0, 0, 0, 0]),
     tm = useRef(0),
     start = useRef(0)
   const {
@@ -181,6 +181,39 @@ const App = () => {
               <Inventory p={p} sell={tab === 2} />
             ) : tab === 3 ? (
               <Activity p={p} />
+            ) : tab === 5 ? (
+              <section className="stack">
+                <h1>{tr('Главная', 'Home')}</h1>
+                <div className="glass stack">
+                  <small>{tr('Баланс', 'Balance')}</small>
+                  <div className="row big">
+                    <Money amt={s.bal.TON} />
+                    <Money amt={s.bal.XTR} cur="XTR" />
+                  </div>
+                  <div className="row">
+                    <button className="btn" onClick={() => open('dep')}>
+                      {tr('Пополнить', 'Deposit')}
+                    </button>
+                    <button className="btn alt" onClick={() => nav(1)}>
+                      {tr('Инвентарь', 'Inventory')} · {s.items.filter(v => v.ownerId === s.u.id).length}
+                    </button>
+                  </div>
+                </div>
+                <button className="line" onClick={() => nav(0)}>
+                  <h2>{tr('Новые лоты', 'Latest listings')}</h2>
+                  <ChevronRight />
+                </button>
+                <div className="owned">
+                  {s.items
+                    .filter(v => v.ls?.status === 'LISTED')
+                    .sort((a, b) => Date.parse(b.ls!.at) - Date.parse(a.ls!.at))
+                    .slice(0, 6)
+                    .map(it => (
+                      <NCard key={it.id} it={it} p={p} />
+                    ))}
+                </div>
+                {!st.some(v => v.n) && <p>{tr('Пока нет лотов', 'No listings yet')}</p>}
+              </section>
             ) : (
               <Acc p={p} />
             )}
@@ -189,6 +222,7 @@ const App = () => {
       </main>
       <NBar
         hide={hide}
+        u={s.u}
         badges={[
           0,
           s.wd.filter(v => ['SENDING', 'QUEUED'].includes(v.status)).length,
@@ -203,6 +237,24 @@ const App = () => {
         <BSheet title="Готово">
           <progress max={4} value={4} />
           <p>Подарок отправлен в Telegram.</p>
+        </BSheet>
+      )}
+      {sheet === 'more' && (
+        <BSheet title={tr('Другое', 'More')}>
+          <button className="line" onClick={() => nav(2)}>
+            <span className="row">
+              <CirclePlus />
+              {tr('Продать', 'Sell')}
+            </span>
+            <ChevronRight />
+          </button>
+          <button className="line" onClick={() => nav(3)}>
+            <span className="row">
+              <Zap />
+              {tr('Активность', 'Activity')}
+            </span>
+            <ChevronRight />
+          </button>
         </BSheet>
       )}
       {sheet === 'receive' && (

@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Wallet, Copy, Check, Star, ArrowDownToLine, ChevronRight, ExternalLink, Box } from 'lucide-react'
 import { unit, minor, split, type Cmd } from '@/idx'
 import { api, set, useMS, demo, act, err, refresh, fmt, tr, open, nav, name, val, type Props } from './data'
-import { Money, Glass, BSheet, Empty, Chart, Swipe } from './ui'
+import { Avatar, Money, Glass, BSheet, Empty, Chart, Swipe } from './ui'
 import { NCard } from './mkt'
 import { toast } from '@yusufceng1z/ding-react'
 export const short = (v: string) => v.slice(0, 6) + '…' + v.slice(-4)
@@ -144,7 +144,9 @@ export const Acc = ({ p }: { p: Props }) => {
     <section className="stack">
       <h1>{tr('Профиль', 'Profile')}</h1>
       <div className="row">
-        {u.photo ? <img className="thumb" src={u.photo} /> : <span className="initial">{u.name[0]}</span>}
+        <span className="thumb">
+          <Avatar u={u} />
+        </span>
         <div>
           <h2>{u.name}</h2>
           <small>с {new Date(u.at).toLocaleDateString('ru')}</small>
@@ -281,7 +283,7 @@ export const Inventory = ({ p, sell = false }: { p: Props; sell?: boolean }) => 
   return (
     <section className="stack">
       <div className="row between">
-        <h1>{sell ? tr('Продать', 'Sell') : tr('Мои NFT', 'My NFTs')}</h1>
+        <h1>{sell ? tr('Продать', 'Sell') : tr('Инвентарь', 'Inventory')}</h1>
         {!sell && (
           <button className="chip" onClick={() => open('receive')}>
             <ArrowDownToLine size={16} />

@@ -580,81 +580,139 @@ button.chosen {
   padding: 0 6px;
   gap: 24px;
 }
-.nav {
-  display: flex;
-  z-index: 6;
+.dock {
+  --size: clamp(48px, 14.3vw, 64px);
   position: fixed;
+  z-index: 6;
   bottom: calc(12px + var(--safe));
   left: 0;
   right: 0;
+  width: min(452px, 100% - 16px);
   margin: auto;
-  width: min(420px, 100% - 32px);
-  height: 68px;
-  padding: 5px 6px;
-  border-radius: 34px;
-  touch-action: none;
+  display: grid;
+  grid-template-columns: var(--size) minmax(0, 1fr) var(--size);
+  gap: clamp(3px, 1vw, 6px);
   user-select: none;
-  isolation: isolate;
 }
-.nav:before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(60% 20% at calc(50% + var(--shine, 0px)) 0, #ffffff24, transparent);
-  border-radius: inherit;
-}
-.nav button {
-  display: flex;
+.nav,
+.orb {
   position: relative;
+  display: flex;
+  height: var(--size);
+  border: 1px solid #ffffff20;
+  border-radius: 999px;
+  background: rgba(20, 20, 23, 0.94);
+  backdrop-filter: blur(26px) saturate(135%);
+  box-shadow:
+    inset 0 1px 1px #ffffff10,
+    0 6px 22px #0007;
+}
+.nav {
+  padding: 3px;
+  touch-action: none;
+}
+.nav button,
+.orb {
+  display: flex;
   flex: 1;
   min-width: 0;
-  gap: 3px;
+  gap: 2px;
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  color: #ffffffa3;
-  font-size: 10px;
-  font-weight: 600;
+  font-size: clamp(9px, 2.57vw, 11.5px);
+  line-height: 1.15;
+  font-weight: 650;
+  color: #aaaab0;
+}
+.nav button {
+  position: relative;
   touch-action: none;
 }
-.nav .current {
+.nav button:active {
+  transform: none;
+}
+.dock .current {
   color: white;
 }
-.nav b {
+.dock svg {
+  width: calc(var(--size) * 0.43);
+  height: calc(var(--size) * 0.43);
+}
+.dock b {
   position: absolute;
+  top: -3px;
+  right: 4px;
   font-size: 9px;
-  top: -4px;
-  right: -7px;
-  border-radius: 999px;
+  line-height: 13px;
+  min-width: 17px;
+  border: 2px solid #111;
   background: var(--accent);
-  min-width: 16px;
-  height: 16px;
-  border: 2px solid black;
   color: white;
+  border-radius: 99px;
+}
+.nav button > span {
+  position: relative;
+}
+.nav b {
+  right: -8px;
 }
 .slider {
   position: absolute;
-  top: 5px;
-  left: 10px;
-  height: 56px;
-  border-radius: 28px;
-  background: linear-gradient(#ffffff36, #ffffff15);
-  box-shadow:
-    inset 0 1px #ffffff70,
-    0 3px 8px #0004,
-    inset 0 -1px #ffffff25;
-}
-.slider:after {
-  position: absolute;
-  content: '';
-  bottom: 0;
-  left: 25%;
-  right: 25%;
-  height: 2px;
-  background: #e5322da6;
-  box-shadow: 0 0 15px 4px var(--accent-glow);
+  left: 3px;
+  top: 3px;
+  height: calc(100% - 6px);
   border-radius: 999px;
+  background: #ffffff17;
+  box-shadow:
+    inset 0 0 0 1px #ffffff12,
+    inset 0 1px #ffffff10,
+    0 2px 7px #0002;
+}
+.orb.current {
+  background: #2b2b2f;
+  border-color: #ffffff35;
+}
+.account {
+  padding: calc(var(--size) * 0.135);
+}
+.tg-avatar {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  width: 100%;
+  aspect-ratio: 1;
+  background: linear-gradient(160deg, #b16649, #a3344c);
+  box-shadow:
+    0 0 0 2px #ffffff10,
+    0 0 0 3px #0005;
+  color: #fffd;
+  font-size: calc(var(--size, 68px) * 0.32);
+  font-weight: 600;
+}
+.tg-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  min-height: 0;
+}
+.account.current .tg-avatar {
+  box-shadow:
+    0 0 0 2px #161618,
+    0 0 0 3px #fff;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .orb,
+  .nav {
+    background: #161619;
+    backdrop-filter: none;
+  }
+}
+.lite .orb,
+.lite .nav {
+  backdrop-filter: none;
+  background: #161619;
 }
 .veil {
   position: fixed;
@@ -1137,33 +1195,6 @@ section.stack {
 [data-position^='top'] .tst-slot {
   --tst-pad: calc(64px + var(--top));
 }
-.nav button > span {
-  position: relative;
-}
-.glyph {
-  overflow: visible;
-  fill: rgb(255 255 255 / 0%);
-  transition: fill 0.2s;
-}
-.current .glyph {
-  fill: rgb(255 255 255 / 18%);
-}
-.glyph .facet {
-  transition:
-    fill 0.2s,
-    stroke 0.2s;
-}
-.current .glyph .facet {
-  fill: rgb(255 255 255 / 45%);
-}
-.current:first-of-type .glyph .facet,
-.current:nth-of-type(3) .glyph .facet {
-  fill: var(--accent);
-  stroke: var(--accent);
-}
-.nav button:nth-of-type(3) .glyph {
-  transform: scale(1.08);
-}
 .sheet:has(.tiles) {
   overflow: hidden;
   gap: 12px;
@@ -1342,4 +1373,13 @@ section.stack {
   .legend b {
     font-size: 12px;
   }
+}
+.row > .btn:not(:only-child) {
+  min-width: 0;
+  flex: 1;
+  padding-inline: 4px;
+  font-size: clamp(11px, 3.3vw, 15px);
+}
+.glass .big.row {
+  flex-wrap: wrap;
 }

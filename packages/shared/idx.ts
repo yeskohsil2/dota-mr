@@ -55,7 +55,7 @@ export type Hist = {
 }
 export type Snap = {
   cash?: { id: string; hash?: string }[]
-  u: { id: string; name: string; photo?: string; ntf: boolean; at: string }
+  u: { id: string; name: string; photo?: string | null; ntf: boolean; at: string }
   adm: boolean
   items: It[]
   hist: Hist[]
