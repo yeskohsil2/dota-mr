@@ -1,0 +1,517 @@
+import { useState, useEffect } from 'react'
+import { useTonConnectUI, useTonWallet } from '@tonconnect/ui-react'
+import { useQuery } from '@tanstack/react-query'
+import { Wallet, Copy, Check, Star, ArrowDownToLine, ChevronRight, ExternalLink, Box } from 'lucide-react'
+import { unit, minor, split, type Cmd } from '@/idx'
+import { api, set, useMS, demo, act, err, refresh, fmt, tr, open, nav, name, val, type Props } from './data'
+import { Money, Glass, BSheet, Empty, Chart, Swipe } from './ui'
+import { NCard } from './mkt'
+import { toast } from '@yusufceng1z/ding-react'
+export const short = (v: string) => v.slice(0, 6) + '…' + v.slice(-4)
+export const WalletBtn = ({ p }: { p: Props }) => {
+  const [ui] = useTonConnectUI(),
+    w = useTonWallet(),
+    { s } = p
+  return (
+    <button
+      className="wallet"
+      aria-label="Кошелёк"
+      onClick={async () => {
+        if (demo) {
+          open('dep')
+          return
+        }
+        if (w) {
+          open('wallet')
+          return
+        }
+        try {
+          const proof = await api<{ payload: string }>('nonce')
+          ui.setConnectRequestParameters({ state: 'ready', value: { tonProof: proof.payload } })
+          await ui.openModal()
+        } catch (e) {
+          err(e)
+        }
+      }}
+    >
+      <Wallet size={19} />
+      <span>{s.address ? short(s.address) : tr('Кошелёк', 'Wallet')}</span>
+    </button>
+  )
+}
+const payload = (id: string) =>
+  btoa(String.fromCharCode(181, 238, 156, 114, 1, 1, 1, 1, 0, id.length + 6, 0, 0, (id.length + 4) * 2, 0, 0, 0, 0) + id)
+export const Funds = ({ p }: { p: Props }) => {
+  const { s } = p,
+    { sheet } = useMS(),
+    [ui] = useTonConnectUI(),
+    w = useTonWallet(),
+    [a, edit] = useState(''),
+    [cur, choose] = useState<Cmd['cur']>('TON')
+  const amt = String(minor(a, cur)),
+    cash = sheet === 'cash'
+  const { data } = useQuery({
+    queryKey: ['wallet', s.address],
+    queryFn: () => api<{ amount: string }>('wallet'),
+    enabled: !!s.address
+  })
+  const unlink = async () => {
+    if (w) await ui.disconnect()
+    await api('unlink', {})
+    await refresh()
+    open()
+  }
+  if (sheet === 'wallet')
+    return (
+      <BSheet title="TON Connect">
+        <p className="break-all">{s.address ?? w?.account.address}</p>
+        <h2>{data?.amount} TON</h2>
+        <button className="btn" onClick={() => unlink().catch(err)}>
+          Отключить кошелёк
+        </button>
+      </BSheet>
+    )
+  const pay = async () => {
+    if (cur === 'TON' && (!s.address || s.address !== w?.account.address))
+      return toast.error('Подключите подтверждённый кошелёк')
+    const r = await act(cash ? 'cash' : 'dep', [s.address ?? 'XTR'], { amt, cur })
+    if (!r) return
+    if (!cash && cur === 'TON')
+      await ui.sendTransaction({
+        validUntil: Math.floor(Date.now() / 1000) + 300,
+        messages: [{ address: s.market, amount: amt, payload: payload(r.id) }]
+      })
+    if (cur === 'TON') toast.success(cash ? 'Заявка принята' : 'Ожидаем подтверждения TON')
+    open()
+  }
+  return (
+    <BSheet title={cash ? 'Вывод TON' : 'Пополнение'}>
+      {!cash && (
+        <div className="row">
+          {(['TON', 'XTR'] as const).map(v => (
+            <button key={v} className={'chip ' + (cur === v ? 'active' : '')} onClick={() => choose(v)}>
+              {v === 'XTR' ? 'Stars' : v}
+            </button>
+          ))}
+        </div>
+      )}
+      {demo ? (
+        <p>Демонстрационный режим. Для платежей откройте мини-приложение в Telegram.</p>
+      ) : (
+        <>
+          <input
+            inputMode="decimal"
+            className="big"
+            placeholder={'0 ' + cur}
+            value={a}
+            onChange={e => edit(e.target.value)}
+          />
+          {cur === 'TON' && <p className="break-all">Получатель · {cash ? s.address : s.market}</p>}
+          {cash && <small>Заявку обрабатывает оператор. До подтверждения сумма блокируется.</small>}
+          {cur === 'TON' && (!w || !s.address) ? (
+            <WalletBtn p={p} />
+          ) : (
+            <button className="btn" disabled={amt === '0'} onClick={() => pay().catch(err)}>
+              {cash ? 'Запросить вывод' : 'Пополнить'} <Money amt={amt} cur={cur} />
+            </button>
+          )}
+        </>
+      )}
+    </BSheet>
+  )
+}
+export const useProof = () => {
+  const [ui] = useTonConnectUI()
+  useEffect(
+    () =>
+      ui.onStatusChange(w => {
+        const v = w?.connectItems?.tonProof
+        if (!demo && v && 'proof' in v)
+          api('proof', { ...w!.account, proof: v.proof })
+            .then(refresh)
+            .catch(err)
+      }),
+    [ui]
+  )
+}
+export const Acc = ({ p }: { p: Props }) => {
+  const { s } = p,
+    { u } = s,
+    { hpt, lng } = useMS(),
+    hist = s.hist.filter(v => [v.buyer, v.seller].includes(u.id))
+  const [ui] = useTonConnectUI()
+  return (
+    <section className="stack">
+      <h1>{tr('Профиль', 'Profile')}</h1>
+      <div className="row">
+        {u.photo ? <img className="thumb" src={u.photo} /> : <span className="initial">{u.name[0]}</span>}
+        <div>
+          <h2>{u.name}</h2>
+          <small>с {new Date(u.at).toLocaleDateString('ru')}</small>
+        </div>
+      </div>
+      <Glass cls="stack">
+        <div className="row between">
+          <h2>Баланс</h2>
+          <WalletBtn p={p} />
+        </div>
+        <div className="row big">
+          <Money amt={s.bal.TON} />
+          <Money amt={s.bal.XTR} cur="XTR" />
+        </div>
+        <div className="row">
+          <button className="btn" onClick={() => open('dep')}>
+            Пополнить
+          </button>
+          <button className="btn alt" onClick={() => open('cash')}>
+            Вывести
+          </button>
+        </div>
+        {s.address && (
+          <button
+            onClick={() =>
+              ui
+                .disconnect()
+                .then(() => api('unlink', {}))
+                .then(refresh)
+                .catch(err)
+            }
+          >
+            Сменить кошелёк
+          </button>
+        )}
+      </Glass>
+      <div className="line">
+        Сделки <b>{hist.length}</b>
+      </div>
+      <div className="line">
+        Объём <b>{fmt(hist.reduce((a, v) => a + Number(v.pr) / unit(v.cur) / (v.cur === 'XTR' ? s.rate : 1), 0))} TON</b>
+      </div>
+      {!demo && (
+        <button
+          className="line"
+          onClick={() =>
+            navigator.clipboard
+              .writeText('https://t.me/' + s.bot + '?startapp=' + u.id)
+              .then(() => toast.success('Ссылка скопирована'))
+              .catch(err)
+          }
+        >
+          Пригласить друга
+          <Copy size={18} />
+        </button>
+      )}
+      <button
+        className="line"
+        onClick={() => {
+          localStorage.lng = lng === 'ru' ? 'en' : 'ru'
+          set({ lng: localStorage.lng })
+        }}
+      >
+        {tr('Язык', 'Language')}
+        <b>{lng.toUpperCase()}</b>
+      </button>
+      <button className="line" onClick={() => act('ntf', [u.ntf ? 'off' : 'on'])}>
+        {tr('Уведомления', 'Notifications')}
+        <b>{u.ntf ? 'Вкл' : 'Выкл'}</b>
+      </button>
+      <button
+        className="line"
+        onClick={() => {
+          localStorage.hpt = hpt ? 'off' : 'on'
+          set({ hpt: !hpt })
+        }}
+      >
+        {tr('Вибрация', 'Haptics')}
+        <b>{hpt ? 'Вкл' : 'Выкл'}</b>
+      </button>
+      {s.adm && (
+        <button className="line" onClick={() => open('adm')}>
+          Управление
+          <ChevronRight />
+        </button>
+      )}
+      {s.support && (
+        <a className="line" href={'https://t.me/' + s.support}>
+          Поддержка
+          <ExternalLink size={17} />
+        </a>
+      )}
+      <a className="line" href="/terms.html">
+        Правила
+        <ChevronRight />
+      </a>
+      <small>Dota Market 1.0 · {demo ? 'Демо' : 'Telegram'}</small>
+    </section>
+  )
+}
+export const Inventory = ({ p, sell = false }: { p: Props; sell?: boolean }) => {
+  const { s, st } = p,
+    { sel } = useMS(),
+    [idx, pick] = useState(0),
+    [a, edit] = useState(''),
+    [cur, choose] = useState<Cmd['cur']>('TON'),
+    [step, next] = useState(0)
+  const all = s.items.filter(it => it.ownerId === s.u.id),
+    items = all.filter(it => (sell ? it.status === 'HELD' : !idx || it.status === ['', 'HELD', 'LISTED', 'PENDING'][idx]))
+  const fl = (id: string) => st.find(v => v.cId === id)?.fl ?? 0,
+    total = all.reduce((a, v) => a + fl(v.cId), 0)
+  const first = items.find(it => sel.includes(it.id)),
+    pr = minor(a, cur),
+    sum = pr * BigInt(sel.length),
+    fee = split(pr, s.bp).fee * BigInt(sel.length)
+  const submit = async () => {
+    if (await act('sell', sel, { cur, amt: String(pr) }, 'Лоты опубликованы')) {
+      set({ sel: [] })
+      next(0)
+      nav(1)
+    }
+  }
+  const costs = all.map(it => s.hist.filter(v => v.nId === it.id).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)))
+  const history = Array.from({ length: 24 }, (_, i) =>
+    costs.reduce((a, ls, j) => {
+      const v = ls.find(v => Date.parse(v.at) <= Date.now() - (23 - i) * 3600000)
+      return a + (v ? Number(v.pr) / unit(v.cur) / (v.cur === 'XTR' ? s.rate : 1) : fl(all[j].cId))
+    }, 0)
+  )
+  const cost = costs.reduce((a, ls) => {
+    const h = ls.find(v => v.buyer === s.u.id)
+    return a + (h ? Number(h.pr) / unit(h.cur) / (h.cur === 'XTR' ? s.rate : 1) : 0)
+  }, 0)
+  return (
+    <section className="stack">
+      <div className="row between">
+        <h1>{sell ? tr('Продать', 'Sell') : tr('Мои NFT', 'My NFTs')}</h1>
+        {!sell && (
+          <button className="chip" onClick={() => open('receive')}>
+            <ArrowDownToLine size={16} />
+            Внести NFT
+          </button>
+        )}
+      </div>
+      {!sell && (
+        <>
+          <Glass cls="stack">
+            <small>Оценка портфеля</small>
+            <div className="row between big">
+              <Money amt={Math.round(total * 1e9)} />
+              <Chart mini line={history} />
+            </div>
+            <small>
+              P&amp;L за 24 ч · {fmt(total - history[0])} TON　 Всего · {fmt(total - cost)} TON
+            </small>
+          </Glass>
+          <div className="row scroll">
+            {['Все', 'В кошельке', 'Выставлены', 'В обработке'].map((a, i) => (
+              <button key={a} className={'chip ' + (idx === i ? 'active' : '')} onClick={() => pick(i)}>
+                {a}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {sell && <h3>{['Выберите подарки', 'Цена за один подарок', 'Итог'][step]}</h3>}
+      {sell && step > 0 && first ? (
+        <>
+          <div className="row">
+            <img className="thumb" src={first.img} />
+            {name(first.cId)} · {sel.length} шт.
+          </div>
+          {step === 1 && (
+            <>
+              <div className="row">
+                {(['TON', 'XTR'] as const).map(v => (
+                  <button
+                    className={'chip ' + (v === cur ? 'active' : '')}
+                    key={v}
+                    onClick={() => {
+                      choose(v)
+                      edit('')
+                    }}
+                  >
+                    {v === 'TON' ? v : 'Stars'}
+                  </button>
+                ))}
+              </div>
+              <input className="big" inputMode="decimal" value={a} placeholder="0" onChange={e => edit(e.target.value)} />
+              <div className="row">
+                {[1, 0.95, 1.05].map((m, i) => (
+                  <button
+                    key={m}
+                    className="chip"
+                    onClick={() => edit(fmt(fl(first.cId) * m * (cur === 'TON' ? 1 : s.rate), cur === 'TON' ? 4 : 0))}
+                  >
+                    {['Флор', '−5%', '+5%'][i]}
+                  </button>
+                ))}
+              </div>
+              <small>Рекомендация по первому NFT · {fmt(fl(first.cId))} TON</small>
+              {s.items
+                .filter(it => it.cId === first.cId && it.ls?.status === 'LISTED')
+                .sort((a, b) => val(a, s) - val(b, s))
+                .slice(0, 3)
+                .map(it => (
+                  <div className="line" key={it.id}>
+                    {it.id}
+                    <Money amt={it.ls!.pr} cur={it.ls!.cur} />
+                  </div>
+                ))}
+            </>
+          )}
+          <div className="line">
+            Сумма
+            <Money amt={sum} cur={cur} />
+          </div>
+          <div className="line">
+            Комиссия {s.bp / 100}%<Money amt={fee} cur={cur} />
+          </div>
+          <div className="line">
+            Вы получите
+            <Money amt={sum - fee} cur={cur} />
+          </div>
+          {step === 2 ? (
+            <Swipe label="Свайп для продажи" cb={submit} />
+          ) : (
+            <button className="btn" disabled={!pr} onClick={() => next(2)}>
+              Продолжить
+            </button>
+          )}
+          <button onClick={() => next(step - 1)}>Назад</button>
+        </>
+      ) : (
+        <>
+          {!items.length && <Empty title="Нет подарков" action="В маркет" cb={() => nav(0)} />}
+          <div className="owned">
+            {items.map(it => (
+              <NCard
+                key={it.id}
+                p={p}
+                it={it}
+                action={
+                  <div className="own">
+                    {sell ? (
+                      <button
+                        className={'btn ' + (sel.includes(it.id) ? '' : 'alt')}
+                        onClick={() => set({ sel: sel.includes(it.id) ? sel.filter(v => v !== it.id) : [...sel, it.id] })}
+                      >
+                        {sel.includes(it.id) ? <Check /> : 'Выбрать'}
+                      </button>
+                    ) : it.ls ? (
+                      <button className="btn alt" onClick={() => open('detail', it.id)}>
+                        Мой лот <Money amt={it.ls.pr} cur={it.ls.cur} />
+                      </button>
+                    ) : (
+                      <>
+                        {it.status === 'HELD' && (
+                          <button
+                            className="btn"
+                            onClick={() => {
+                              set({ sel: [it.id] })
+                              nav(2)
+                            }}
+                          >
+                            Продать
+                          </button>
+                        )}
+                        <button className="row" onClick={() => open('wd', it.id)}>
+                          {it.status === 'HELD' ? (
+                            <>
+                              Вывести · 25 <Star size={15} />
+                            </>
+                          ) : (
+                            'Статус вывода'
+                          )}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                }
+              />
+            ))}
+          </div>
+          {sell && items.length > 0 && (
+            <button className="btn" disabled={!sel.length} onClick={() => next(1)}>
+              Продолжить · {sel.length}
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+export const Activity = ({ p }: { p: Props }) => {
+  const { s } = p,
+    [k, pick] = useState(''),
+    [id, detail] = useState('')
+  const labels: Record<string, string> = {
+    buy: 'Покупка',
+    sold: 'Продажа',
+    sell: 'Листинг',
+    wd: 'Вывод NFT',
+    dep: 'Пополнение',
+    cash: 'Вывод TON',
+    cancel: 'Снятие',
+    offer: 'Предложение',
+    reprice: 'Новая цена'
+  }
+  const rows = [
+    ...s.ops.filter(v => v.op in labels),
+    ...s.hist
+      .filter(v => v.seller === s.u.id)
+      .map(v => ({ id: v.id, op: 'sold', at: v.at, body: { ids: [v.nId], amt: v.pr, cur: v.cur } }))
+  ]
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+    .filter(v => !k || v.op === k)
+  const date = (d: string) => new Date(d).toLocaleDateString('ru')
+  return (
+    <section className="stack">
+      <h1>{tr('Активность', 'Activity')}</h1>
+      <div className="row scroll">
+        {['', ...Object.keys(labels)].map(a => (
+          <button key={a} className={'chip ' + (k === a ? 'active' : '')} onClick={() => pick(a)}>
+            {labels[a] ?? 'Все'}
+          </button>
+        ))}
+      </div>
+      {!rows.length && <Empty title="Событий пока нет" action="В маркет" cb={() => nav(0)} />}
+      {rows.map((v, i) => {
+        const dep = s.dep.find(a => a.id === v.id) ?? s.cash?.find(a => a.id === v.id),
+          wd = s.wd.find(a => a.id === v.id),
+          it = s.items.find(
+            a =>
+              a.id === v.body.ids[0] || a.ls?.id === v.body.ids[0] || a.id === s.hist.find(h => h.id === v.body.ids[0])?.nId
+          )
+        const pending = (dep && !dep.hash) || (wd && wd.status !== 'WITHDRAWN'),
+          bad = wd && ['REFUNDED', 'REVIEW', 'EXPIRED'].includes(wd.status)
+        return (
+          <div key={v.id}>
+            {(!i || date(rows[i - 1].at) !== date(v.at)) && <small>{date(v.at)}</small>}
+            <button className="line" onClick={() => detail(id === v.id ? '' : v.id)}>
+              {it ? <img className="avatar" src={it.img} /> : <Box />}
+              <div className="mr-auto text-left">
+                {labels[v.op]}
+                <br />
+                <small>{new Date(v.at).toLocaleTimeString('ru')}</small>
+              </div>
+              {v.body.amt && <Money amt={v.body.amt} cur={v.body.cur} />}
+              <span className={'tag ' + (bad ? 'down' : pending ? '' : 'up')}>
+                {bad ? 'Ошибка' : pending ? 'В ожидании' : 'Успешно'}
+              </span>
+            </button>
+            {id === v.id && (
+              <div className="stack break-all">
+                <small>
+                  {v.id} · {wd?.status ?? v.body.ids.join(', ')}
+                </small>
+                {dep?.hash && v.body.cur === 'TON' && (
+                  <a href={'https://tonviewer.com/transaction/' + dep.hash}>{dep.hash}</a>
+                )}
+                {wd && it && <button onClick={() => open('wd', it.id)}>Статус</button>}
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </section>
+  )
+}

@@ -1,0 +1,235 @@
+import { useEffect, useRef, useState, useMemo } from 'react'
+import { createRoot } from 'react-dom/client'
+import { QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { TonConnectUIProvider } from '@tonconnect/ui-react'
+import { Toaster } from '@yusufceng1z/ding-react'
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion'
+import { ChevronUp, ChevronDown, Plus, RotateCw } from 'lucide-react'
+import { useMS, q, tg, demo, refresh, snap, stats, open, name, fmt, hpt, type St } from './data'
+import { Money, BSheet } from './ui'
+import { WalletBtn, Acc, Funds, Inventory, Activity, useProof } from './acc'
+import { NBar } from './nav'
+import { Mkt } from './mkt'
+import { Detail } from './detail'
+import { Adm } from './adm'
+import '@fontsource-variable/inter'
+import './app.css'
+const Ticker = ({ st }: { st: St }) => (
+  <div className="ticker">
+    <div>
+      {[0, 1].map(i => (
+        <div key={i} className="tape">
+          {st.map(v => (
+            <span className="row" key={v.cId}>
+              <img src={v.img} />
+              {name(v.cId)}
+              <b>{fmt(v.fl)}</b>
+              <span className={v.pct >= 0 ? 'up' : 'down'}>
+                {v.pct >= 0 ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                {fmt(Math.abs(v.pct), 1)}%
+              </span>
+            </span>
+          ))}
+        </div>
+      ))}
+    </div>
+  </div>
+)
+const App = () => {
+  const { tab, dir, sheet, id } = useMS(),
+    [el, ref] = useState<HTMLElement | null>(null),
+    [hide, fade] = useState(false),
+    [scroll, glass] = useState(false),
+    reduce = useReducedMotion()
+  const pos = useRef([0, 0, 0, 0, 0]),
+    tm = useRef(0),
+    start = useRef(0)
+  const {
+    data: s,
+    error,
+    isFetching
+  } = useQuery({ queryKey: ['snap'], queryFn: snap, refetchInterval: demo ? false : 15000 })
+  const st = useMemo(() => (s ? stats(s) : []), [s])
+  useProof()
+  useEffect(() => {
+    if (demo) return
+    tg.ready()
+    tg.expand()
+    if (tg.isVersionAtLeast('6.1')) {
+      tg.setBackgroundColor('#000000')
+      tg.setHeaderColor('#000000')
+    }
+    if (tg.isVersionAtLeast('7.10')) tg.setBottomBarColor('#000000')
+    let ws: WebSocket,
+      stop = false
+    const connect = () => {
+      if (stop) return
+      ws = new WebSocket(location.origin.replace('http', 'ws') + '/live')
+      ws.onmessage = () => refresh()
+      ws.onclose = () => setTimeout(connect, 3000)
+    }
+    connect()
+    return () => {
+      stop = true
+      ws.close()
+    }
+  }, [])
+  useEffect(() => {
+    if (el) el.scrollTop = pos.current[tab]
+  }, [tab, el])
+  useEffect(() => {
+    let last = performance.now(),
+      slow = 0,
+      n = 0
+    const frame = (t: number) => {
+      if (t - last > 26) slow++
+      last = t
+      if (++n < 180) requestAnimationFrame(frame)
+      else if (slow > 45) document.body.classList.add('lite')
+    }
+    requestAnimationFrame(frame)
+  }, [])
+  if (!s)
+    return (
+      <section className="stack">
+        {error ? (
+          <div className="banner">
+            {error.message}
+            <button onClick={() => refresh()}>Повторить</button>
+          </div>
+        ) : (
+          <div className="owned">
+            {[1, 2, 3, 4].map(i => (
+              <div key={i} className="skeleton" />
+            ))}
+          </div>
+        )}
+      </section>
+    )
+  const p = { s, st },
+    it = s.items.find(v => v.id === id)
+  return (
+    <div
+      className="app"
+      onPointerDown={e => {
+        if ((e.target as Element).closest('button')) hpt()
+      }}
+      onPointerMove={e => {
+        if (!reduce) {
+          const v = (e.target as Element).closest<HTMLElement>('.card,.l3')
+          v?.style.setProperty('--shine', ((e.clientX - v.getBoundingClientRect().left) / v.clientWidth - 0.5) * 24 + 'px')
+        }
+      }}
+    >
+      <svg width="0" height="0" className="absolute">
+        <filter id="liquid">
+          <feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="2" result="noise" />
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="7" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </svg>
+      <header className={scroll ? 'glass l2' : ''}>
+        <div className="bar row">
+          <img src="/logo.svg" alt="" />
+          <span className="brand">DOTA MARKET</span>
+          <button className="balance" onClick={() => open('dep')} aria-label="Пополнить">
+            <Money amt={s.bal.TON} />
+            <Plus size={15} />
+          </button>
+          <WalletBtn p={p} />
+        </div>
+      </header>
+      <main
+        ref={ref}
+        onTouchStart={e => {
+          start.current = e.currentTarget.scrollTop ? 0 : e.touches[0].clientY
+        }}
+        onTouchEnd={e => {
+          if (start.current && e.changedTouches[0].clientY - start.current > 85) refresh()
+        }}
+        onScroll={e => {
+          const y = e.currentTarget.scrollTop
+          glass(y > 8)
+          fade(y > pos.current[tab] + 2 && y > 40)
+          pos.current[tab] = y
+          clearTimeout(tm.current)
+          tm.current = window.setTimeout(() => fade(false), 450)
+        }}
+      >
+        {error && (
+          <div className="banner">
+            {error.message}
+            <button onClick={() => refresh()}>Повторить</button>
+          </div>
+        )}
+        {isFetching && <RotateCw size={16} className="spin" />}
+        <AnimatePresence initial={false} mode="popLayout">
+          <motion.div
+            key={tab}
+            initial={{ opacity: 0, x: reduce ? 0 : dir * 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: reduce ? 0 : -dir * 12 }}
+            transition={{ duration: 0.2 }}
+          >
+            {tab === 0 ? (
+              <>
+                <Ticker st={st} />
+                <div className="wrap">
+                  <Mkt p={p} el={el} />
+                </div>
+              </>
+            ) : tab === 1 || tab === 2 ? (
+              <Inventory p={p} sell={tab === 2} />
+            ) : tab === 3 ? (
+              <Activity p={p} />
+            ) : (
+              <Acc p={p} />
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </main>
+      <NBar
+        hide={hide}
+        badges={[
+          0,
+          s.wd.filter(v => ['SENDING', 'QUEUED'].includes(v.status)).length,
+          0,
+          s.ops.filter(v => Date.parse(v.at) > Date.now() - 600000).length,
+          0
+        ]}
+      />
+      {it && ['detail', 'buy', 'offer', 'wd', 'peek', 'reprice'].includes(sheet) && <Detail key={sheet} it={it} p={p} />}
+      {['dep', 'cash', 'wallet'].includes(sheet) && <Funds p={p} />}
+      {sheet === 'wd' && !it && s.wd.some(v => v.nId === id && v.status === 'WITHDRAWN') && (
+        <BSheet title="Готово">
+          <progress max={4} value={4} />
+          <p>Подарок отправлен в Telegram.</p>
+        </BSheet>
+      )}
+      {sheet === 'receive' && (
+        <BSheet title="Внести NFT">
+          {demo ? (
+            <p>Для передачи подарка откройте маркет в Telegram.</p>
+          ) : (
+            <>
+              <p>Передайте коллекционный подарок со своего аккаунта на @{s.vault}. Проверьте имя получателя в Telegram.</p>
+              <a className="btn" href={'https://t.me/' + s.vault}>
+                Открыть аккаунт
+              </a>
+            </>
+          )}
+        </BSheet>
+      )}
+      {sheet === 'adm' && s.adm && <Adm p={p} />}
+    </div>
+  )
+}
+createRoot(document.getElementById('root')!).render(
+  <MotionConfig reducedMotion="user">
+    <QueryClientProvider client={q}>
+      <TonConnectUIProvider manifestUrl={location.origin + '/tonconnect-manifest.json'}>
+        <App />
+        <Toaster position="top-center" theme="dark" />
+      </TonConnectUIProvider>
+    </QueryClientProvider>
+  </MotionConfig>
+)

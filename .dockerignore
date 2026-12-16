@@ -1,0 +1,8 @@
+*
+!apps
+!packages
+!package.json
+!package-lock.json
+!tsconfig.json
+apps/web/dist
+**/node_modules

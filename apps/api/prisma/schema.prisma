@@ -1,0 +1,165 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum State {
+  DRAFT
+  LISTED
+  RESERVED
+  SOLD
+  CANCELLED
+  FROZEN
+}
+
+model User {
+  id    String   @id
+  name  String
+  photo String?
+  ntf   Boolean  @default(true)
+  at    DateTime @default(now())
+}
+
+model Wallet {
+  uId     String @id
+  address String @unique
+}
+
+model Collection {
+  id   String @id
+  name String
+}
+
+model Nft {
+  id      String   @id
+  cId     String
+  ownerId String
+  status  String   @default("HELD")
+  msg     Int?
+  attr    Json
+  img     String
+  at      DateTime @default(now())
+
+  @@index([ownerId, status])
+}
+
+model Listing {
+  id      String    @id @default(uuid())
+  nId     String
+  cId     String
+  ownerId String
+  pr      BigInt
+  cur     String
+  status  State     @default(DRAFT)
+  at      DateTime  @default(now())
+  until   DateTime?
+  buyer   String?
+  bp      Int?
+
+  @@index([cId, pr, status])
+  @@index([ownerId, status])
+  @@index([at])
+}
+
+model Order {
+  id   String   @id
+  uId  String
+  op   String
+  body Json
+  at   DateTime @default(now())
+
+  @@index([uId, at])
+}
+
+model LedgerEntry {
+  id  BigInt   @id @default(autoincrement())
+  uId String
+  cur String
+  amt BigInt
+  oId String
+  at  DateTime @default(now())
+
+  @@index([uId, cur])
+  @@index([oId])
+  @@index([at])
+}
+
+model Withdrawal {
+  id     String   @id @default(uuid())
+  nId    String
+  uId    String
+  status String   @default("PENDING")
+  charge String?  @unique
+  at     DateTime @default(now())
+
+  @@index([uId, at])
+}
+
+model Deposit {
+  id      String   @id @default(uuid())
+  uId     String
+  amt     BigInt
+  address String
+  hash    String?  @unique
+  at      DateTime @default(now())
+
+  @@index([uId, at])
+}
+
+model Favorite {
+  uId String
+  nId String
+
+  @@id([uId, nId])
+}
+
+model Offer {
+  id  String   @id @default(uuid())
+  uId String
+  lId String
+  pr  BigInt
+  at  DateTime @default(now())
+
+  @@unique([uId, lId])
+}
+
+model PriceHistory {
+  id     String   @id
+  nId    String
+  cId    String
+  buyer  String
+  seller String
+  pr     BigInt
+  cur    String
+  at     DateTime @default(now())
+
+  @@index([nId, at])
+  @@index([cId, at])
+}
+
+model Setting {
+  id String @id
+  bp Int    @default(500)
+}
+
+model Cash {
+  id      String   @id
+  uId     String
+  amt     BigInt
+  address String
+  hash    String?  @unique
+  at      DateTime @default(now())
+
+  @@index([uId, at])
+}
+
+model Charge {
+  id  String   @id
+  oId String   @unique
+  uId String
+  at  DateTime @default(now())
+}

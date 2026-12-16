@@ -1,0 +1,23 @@
+import 'dotenv/config'
+import { z } from 'zod'
+const s = z.string().min(1),
+  k = s.min(32),
+  n = z.coerce.number().positive()
+export const cfg = z
+  .object({
+    DATABASE_URL: s,
+    REDIS_URL: s,
+    BOT_TOKEN: s,
+    BOT_NAME: s,
+    VAULT: s,
+    SUPPORT: s,
+    WEB_URL: z.string().url().startsWith('https://'),
+    JWT_KEY: k,
+    HOOK_KEY: k.regex(/^[\w-]+$/),
+    ADM: s.regex(/^\d+$/),
+    TON_ADDRESS: s,
+    TON_KEY: s,
+    XTR_RATE: n.int(),
+    USD_RATE: n
+  })
+  .parse(process.env)

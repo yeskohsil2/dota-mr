@@ -1,0 +1,58 @@
+import { chromium } from 'playwright-core'
+const b = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] })
+const p = await b.newPage()
+p.on('pageerror', e => console.log(e.message))
+p.on('console', v => {
+  if (v.type() === 'error') console.log(v.text().slice(0, 100))
+})
+await p.goto('http://localhost:5173')
+for (const [width, height] of [
+  [1280, 880],
+  [390, 844]
+]) {
+  await p.setViewportSize({ width, height })
+  await p.waitForTimeout(1600)
+  await p.screenshot({ path: '/tmp/' + width + '.png' })
+}
+console.log((await p.locator('body').innerText()).slice(0, 110))
+import { strict as assert } from 'node:assert'
+p.setDefaultTimeout(3500)
+const click = async text => p.getByText(text, { exact: true }).first().click()
+const slide = async () => {
+  const v = await p.locator('.swipe button').boundingBox()
+  assert(v)
+  await p.mouse.move(v.x + 22, v.y + 22)
+  await p.mouse.down()
+  await p.mouse.move(360, v.y + 22, { steps: 18 })
+  await p.mouse.up()
+  await p.waitForTimeout(750)
+}
+await p.locator('.buy').first().click()
+await p.waitForTimeout(600)
+await slide()
+assert.equal(await p.locator('.sheet').count(), 0)
+await p.getByRole('tab', { name: 'Мои NFT' }).click()
+await p.waitForTimeout(550)
+assert.equal(await p.locator('.card').count(), 5)
+await p.locator('.own .btn').first().click()
+await p.waitForTimeout(500)
+await p.locator('button.btn').last().click()
+await click('Флор')
+await click('Продолжить')
+await slide()
+await p.waitForTimeout(500)
+await click('Выставлены')
+assert.equal(await p.locator('.card').count(), 1)
+await p.getByRole('tab', { name: 'Маркет' }).click()
+await p.waitForTimeout(450)
+await p.locator('.search input').fill('Magic')
+await p.waitForTimeout(300)
+assert.equal(await p.locator('.card').count(), 3)
+await p.locator('.sq').first().click()
+await p.getByText('Только новые').click()
+await p.getByText('Показать 0 результатов').click()
+await click('Сбросить фильтры')
+await click('Аналитика')
+assert((await p.locator('tbody tr').count()) > 3)
+console.log('UI OK')
+await b.close()

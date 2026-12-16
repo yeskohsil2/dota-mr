@@ -1,0 +1,133 @@
+import { TelegramClient, Api } from 'telegram'
+import { StringSession } from 'telegram/sessions/index.js'
+import { LogLevel } from 'telegram/extensions/Logger.js'
+import { Worker } from 'bullmq'
+import { z } from 'zod'
+import { db, rd, connection, run, live, ok } from '../api/db'
+import { cfg } from '../api/cfg'
+import { notify } from '../bot/idx'
+const env = z
+  .object({
+    SESSION_STRING: z.string().min(10),
+    API_ID: z.coerce.number().int().positive(),
+    TRANSFER_CAP: z.coerce.number().int().nonnegative().default(0),
+    API_HASH: z.string().min(16)
+  })
+  .parse(process.env)
+const cl = new TelegramClient(new StringSession(env.SESSION_STRING), env.API_ID, env.API_HASH, {
+  autoReconnect: true,
+  connectionRetries: 10,
+  floodSleepThreshold: 0,
+  requestRetries: 1
+})
+cl.setLogLevel(LogLevel.NONE)
+const start = async () => {
+  await cl.connect()
+  ok(await cl.isUserAuthorized())
+  const sync = async () => {
+    if (!cl.connected) await cl.connect()
+    let offset = ''
+    do {
+      const page: Api.payments.SavedStarGifts = await cl.invoke(
+        new Api.payments.GetSavedStarGifts({ peer: new Api.InputPeerSelf(), offset, limit: 100, excludeUnlimited: true })
+      )
+      for (const { gift: g, msgId: msg, fromId, refunded } of page.gifts) {
+        if (!(g instanceof Api.StarGiftUnique) || !(fromId instanceof Api.PeerUser) || !msg || refunded) continue
+        const id = g.slug,
+          ownerId = fromId.userId.toString(),
+          cId = id.split('-')[0]
+        if (!(await db.user.findUnique({ where: { id: ownerId } }))) continue
+        const it = await db.nft.findUnique({ where: { id } })
+        if (it && (it.status !== 'WITHDRAWN' || it.msg === msg)) continue
+        const attr = g.attributes.flatMap(a => ('rarityPermille' in a ? [[a.name, a.rarityPermille / 10 + '%']] : []))
+        const model = g.attributes.find(a => a instanceof Api.StarGiftAttributeModel)
+        const doc = model?.document
+        const thumb = doc instanceof Api.Document && doc.thumbs?.find(a => a instanceof Api.PhotoSize)
+        const bytes =
+          thumb && doc instanceof Api.Document
+            ? await cl.downloadMedia(new Api.MessageMediaDocument({ document: doc }), { thumb })
+            : null
+        const img =
+          Buffer.isBuffer(bytes) && bytes.length
+            ? 'data:image/webp;base64,' + bytes.toString('base64')
+            : 'https://nft.fragment.com/gift/' + id.toLowerCase() + '.medium.jpg'
+        const data = { id, cId, ownerId, msg, attr, status: 'HELD', img }
+        await db.collection.upsert({ where: { id: cId }, create: { id: cId, name: g.title }, update: {} })
+        await db.nft.upsert({ where: { id }, create: data, update: data })
+        await notify(ownerId, 'Зачислен подарок ' + id)
+        await live()
+      }
+      offset = page.nextOffset ?? ''
+    } while (offset)
+    await rd.set('ub', 'online', 'EX', 120)
+  }
+  const loop = async () => {
+    let delay = 30
+    try {
+      await sync()
+    } catch (e) {
+      delay = e instanceof Error && 'seconds' in e ? Number(e.seconds) + 1 : 60
+    }
+    setTimeout(loop, delay * 1000)
+  }
+  void loop()
+  const worker = new Worker<{ id: string }>(
+    'wd',
+    async job => {
+      const { id } = job.data,
+        w = await db.withdrawal.findUniqueOrThrow({ where: { id } })
+      if (w.status !== 'QUEUED' || !w.charge) return
+      const it = await db.nft.findUniqueOrThrow({ where: { id: w.nId, ownerId: w.uId, status: 'PENDING' } })
+      ok(it.msg)
+      let sending = false
+      try {
+        const toId = await cl.getInputEntity(w.uId)
+        ok(toId instanceof Api.InputPeerUser && toId.userId.toString() === w.uId)
+        const stargift = new Api.InputSavedStarGiftUser({ msgId: it.msg })
+        const info = await cl.invoke(new Api.payments.GetSavedStarGift({ stargift: [stargift] }))
+        const saved = info.gifts[0]
+        ok(saved && saved.gift instanceof Api.StarGiftUnique && saved.gift.slug === it.id)
+        const cost = Number(saved.transferStars ?? 0)
+        ok(cost <= env.TRANSFER_CAP)
+        const invoice = new Api.InputInvoiceStarGiftTransfer({ stargift, toId })
+        const form = cost ? await cl.invoke(new Api.payments.GetPaymentForm({ invoice })) : null
+        if (form)
+          ok(
+            form instanceof Api.payments.PaymentFormStarGift &&
+              form.invoice.currency === 'XTR' &&
+              form.invoice.prices.reduce((a, v) => a + Number(v.amount), 0) === cost
+          )
+        await db.withdrawal.update({ where: { id, status: 'QUEUED' }, data: { status: 'SENDING' } })
+        sending = true
+        await live()
+        if (form) {
+          const paid = await cl.invoke(new Api.payments.SendStarsForm({ formId: form.formId, invoice }))
+          ok(paid instanceof Api.payments.PaymentResult)
+        } else await cl.invoke(new Api.payments.TransferStarGift({ stargift, toId }))
+        await db.$transaction([
+          db.nft.update({ where: { id: it.id }, data: { status: 'WITHDRAWN' } }),
+          db.withdrawal.update({ where: { id }, data: { status: 'WITHDRAWN' } })
+        ])
+        await notify(w.uId, 'Подарок отправлен ' + it.id)
+      } catch (e) {
+        if (sending && !(e instanceof Error && 'errorMessage' in e)) {
+          await db.withdrawal.update({ where: { id }, data: { status: 'REVIEW' } })
+          await notify(cfg.ADM, 'Сверьте перевод ' + id)
+          return
+        }
+        await db.withdrawal.update({ where: { id }, data: { status: 'QUEUED' } })
+        if (job.attemptsMade < 5) {
+          if (e instanceof Error && 'seconds' in e) await new Promise(r => setTimeout(r, 1000 * (Number(e.seconds) + 1)))
+          throw new Error('Transfer rejected')
+        }
+        await db.withdrawal.update({ where: { id }, data: { status: 'REFUNDING' } })
+        await notify(cfg.ADM, 'Сбой перевода ' + id)
+      } finally {
+        await live()
+      }
+    },
+    { connection, concurrency: 1 }
+  )
+  worker.on('error', () => console.error('Queue unavailable'))
+}
+run(start(), () => process.exit(1))

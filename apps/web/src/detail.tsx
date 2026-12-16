@@ -1,0 +1,298 @@
+import { useState } from 'react'
+import { motion } from 'framer-motion'
+import { ChevronRight, Star, Check, Heart } from 'lucide-react'
+import { minor, split, unit, type It } from '@/idx'
+import { open, useMS, set, act, hpt, demo, name, diff, fmt, val, type Props, nav } from './data'
+import { BSheet, Money, Chart, Swipe } from './ui'
+export const Detail = ({ it, p }: { it: It; p: Props }) => {
+  const { sheet } = useMS(),
+    { s } = p,
+    l = it.ls,
+    cur = l?.cur ?? 'TON',
+    amt = l?.pr ?? '0',
+    mine = it.ownerId === s.u.id,
+    n = val(it, s),
+    pct = diff(it, p)
+  const [bid, edit] = useState(''),
+    [range, choose] = useState(1),
+    [tab, pick] = useState(0)
+  const hist = s.hist.filter(v => v.nId === it.id).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
+    off = s.off.filter(v => v.lId === l?.id)
+  const pr = BigInt(amt),
+    bp = l?.bp ?? s.bp,
+    bal = BigInt(s.bal[cur]),
+    { fee } = split(pr, bp)
+  const buy = async () => {
+    if (!l) return
+    const pm = { amt, cur, bp }
+    if (!(await act('reserve', [l.id], pm))) return
+    if (await act('buy', [l.id], pm, demo ? 'Тестовая покупка выполнена' : 'Покупка выполнена')) {
+      open()
+      document.body.classList.add('success')
+      setTimeout(() => document.body.classList.remove('success'), 600)
+    }
+  }
+  if (sheet === 'buy' && l)
+    return (
+      <BSheet title="Подтверждение покупки">
+        <div className="row">
+          <img className="thumb" src={it.img} />
+          <h3>
+            {name(it.cId)} #{it.id.split('-')[1]}
+          </h3>
+        </div>
+        {['Цена', 'Комиссия продавца ' + bp / 100 + '%', 'Баланс до', 'Баланс после'].map((a, i) => (
+          <div className="line" key={a}>
+            {a}
+            <Money amt={[pr, fee, bal, bal - pr][i]} cur={cur} />
+          </div>
+        ))}
+        <small>
+          {demo ? 'Демо · реальные средства не списываются' : 'Комиссия уже включена в цену. Бронь действует две минуты.'}
+        </small>
+        {pr > bal ? (
+          <button className="btn" onClick={() => open('dep')}>
+            Пополнить баланс
+          </button>
+        ) : (
+          <Swipe label="Свайп для покупки" cb={buy} />
+        )}
+      </BSheet>
+    )
+  if (sheet === 'reprice' && l && mine)
+    return (
+      <BSheet title="Изменить цену">
+        <input
+          className="big"
+          inputMode="decimal"
+          value={bid}
+          placeholder={fmt(Number(l.pr) / unit(cur)) + ' ' + cur}
+          onChange={e => edit(e.target.value)}
+        />
+        <button
+          className="btn"
+          disabled={!minor(bid, cur)}
+          onClick={async () => {
+            if (await act('reprice', [l.id], { amt: String(minor(bid, cur)), cur }, 'Цена обновлена')) open()
+          }}
+        >
+          Сохранить
+        </button>
+      </BSheet>
+    )
+  if (sheet === 'offer' && l)
+    return (
+      <BSheet title="Предложить цену">
+        <input
+          className="big"
+          placeholder={'0 ' + cur}
+          inputMode="decimal"
+          value={bid}
+          onChange={e => edit(e.target.value)}
+        />
+        <button
+          className="btn"
+          disabled={minor(bid, cur) <= 0n || minor(bid, cur) >= pr}
+          onClick={async () => {
+            if (await act('offer', [l.id], { cur, amt: String(minor(bid, cur)) }, 'Предложение отправлено')) open('detail')
+          }}
+        >
+          Предложить {cur}
+        </button>
+      </BSheet>
+    )
+  if (sheet === 'wd') {
+    const wd = s.wd.find(v => v.nId === it.id)
+    const idx = ['PAID', 'QUEUED', 'SENDING', 'WITHDRAWN'].indexOf(wd?.status ?? '')
+    return (
+      <BSheet title="Вывести подарок">
+        <img className="thumb" src={it.img} />
+        <h2>
+          {name(it.cId)} #{it.id.split('-')[1]}
+        </h2>
+        <p>Подарок будет отправлен в ваш Telegram. Стоимость вывода — 25 Stars.</p>
+        {it.status === 'PENDING' ? (
+          <>
+            <progress max={4} value={idx + 1} />
+            {['Оплачено', 'В очереди', 'Отправляется', 'Готово'].map((a, i) => (
+              <div key={a} className={'row ' + (idx >= i ? 'up' : '')}>
+                {idx >= i && <Check />}
+                {a}
+              </div>
+            ))}
+            {idx < 0 && (
+              <small>
+                {wd?.status === 'PENDING' ? 'Ожидается оплата. Неоплаченная заявка истекает через 30 минут.' : wd?.status}
+              </small>
+            )}
+          </>
+        ) : (
+          <button disabled={demo} className="btn" onClick={() => act('wd', [it.id])}>
+            <Star size={18} />
+            {demo ? 'Вывод доступен в Telegram' : 'Оплатить 25 Stars'}
+          </button>
+        )}
+      </BSheet>
+    )
+  }
+  return (
+    <BSheet full={sheet === 'detail'} title={name(it.cId) + ' #' + it.id.split('-')[1]}>
+      {sheet === 'detail' && (
+        <motion.img
+          layoutId={'gift' + it.id}
+          src={it.img}
+          className="hero"
+          onPointerMove={e => {
+            if (matchMedia('(prefers-reduced-motion: no-preference)').matches)
+              e.currentTarget.style.transform =
+                'perspective(700px) rotateY(' + (e.nativeEvent.offsetX / e.currentTarget.width - 0.5) * 9 + 'deg)'
+          }}
+          onPointerLeave={e => (e.currentTarget.style.transform = '')}
+        />
+      )}
+      <div className="row between">
+        <button
+          className="row"
+          onClick={() => {
+            set({ col: it.cId })
+            nav(0)
+          }}
+        >
+          {name(it.cId)}
+          <ChevronRight size={16} />
+        </button>
+        <small>Владелец · {mine ? 'Вы' : it.ownerId}</small>
+        <button aria-label="Избранное" onClick={() => act('fav', [it.id])}>
+          <Heart className={s.fav.includes(it.id) ? 'red' : ''} />
+        </button>
+      </div>
+      {l && (
+        <div>
+          <div className="row big">
+            <Money amt={amt} cur={cur} />
+            {!!pct && (
+              <span className={'tag ' + (pct < 0 ? 'up' : 'down')}>
+                {pct > 0 ? '+' : ''}
+                {pct}% к флору
+              </span>
+            )}
+          </div>
+          <small>
+            ≈ ${fmt(n * s.usd)} · {fmt(n * s.rate, 0)} Stars · {fmt(n)} TON
+          </small>
+        </div>
+      )}
+      <div className="attrs">
+        {it.attr.slice(0, 3).map(([a, b], i) => {
+          const prices = s.items
+            .filter(v => v.cId === it.cId && v.attr[i]?.[0] === a && v.ls?.status === 'LISTED')
+            .map(v => val(v, s))
+          return (
+            <div key={i}>
+              <small>{['Модель', 'Фон', 'Символ'][i]}</small>
+              <b>{a}</b>
+              <small>{b}</small>
+              {!!prices.length && <small>Флор {fmt(Math.min(...prices))}</small>}
+            </div>
+          )
+        })}
+      </div>
+      {sheet === 'detail' && (
+        <>
+          <div className="row between">
+            <h3>Цена, TON</h3>
+            <div className="row seg">
+              {['1D', '7D', '30D', 'ALL'].map((a, i) => (
+                <button key={a} className={range === i ? 'chosen' : ''} onClick={() => choose(i)}>
+                  {a}
+                </button>
+              ))}
+            </div>
+          </div>
+          <Chart
+            line={hist
+              .filter(v => Date.parse(v.at) >= Date.now() - [1, 7, 30, Infinity][range] * 86400000)
+              .map(v => Number(v.pr) / unit(v.cur) / (v.cur === 'XTR' ? s.rate : 1))
+              .reverse()}
+          />
+          <div className="row seg scroll">
+            {['Предложения', 'Сделки', 'Владельцы'].map((a, i) => (
+              <button
+                key={a}
+                className={tab === i ? 'chosen' : ''}
+                onClick={() => {
+                  pick(i)
+                  hpt('select')
+                }}
+              >
+                {a}
+              </button>
+            ))}
+          </div>
+          {!tab ? (
+            off.length ? (
+              off.map(v => (
+                <div className="line" key={v.uId}>
+                  {v.uId}
+                  <Money amt={v.pr} cur={cur} />
+                </div>
+              ))
+            ) : (
+              <small>Пока нет предложений</small>
+            )
+          ) : hist.length ? (
+            hist.map(v => (
+              <div key={v.id} className="line">
+                {new Date(v.at).toLocaleString('ru')}
+                {tab === 1 ? <Money amt={v.pr} cur={v.cur} /> : v.buyer}
+              </div>
+            ))
+          ) : (
+            <small>История пуста</small>
+          )}
+        </>
+      )}
+      <div className="sticky stack">
+        {mine ? (
+          l ? (
+            <>
+              <button onClick={() => open('reprice')}>Изменить цену</button>
+              <button
+                className="btn"
+                onClick={async () => {
+                  if (await act('cancel', [l.id], {}, 'Снято с продажи')) open()
+                }}
+              >
+                Снять с продажи
+              </button>
+            </>
+          ) : (
+            <>
+              {it.status === 'HELD' && (
+                <button
+                  className="btn"
+                  onClick={() => {
+                    set({ sel: [it.id] })
+                    nav(2)
+                  }}
+                >
+                  Продать
+                </button>
+              )}
+              <button onClick={() => open('wd')}>Вывод</button>
+            </>
+          )
+        ) : (
+          l && (
+            <>
+              <button className="btn" disabled={l.status !== 'LISTED' && l.buyer !== s.u.id} onClick={() => open('buy')}>
+                Купить <Money amt={amt} cur={cur} />
+              </button>
+              <button onClick={() => open('offer')}>Предложить цену</button>
+            </>
+          )
+        )}
+      </div>
+    </BSheet>
+  )
+}

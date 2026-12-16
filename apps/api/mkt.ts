@@ -1,0 +1,114 @@
+import { db, ok, lock, bal, post, live } from './db'
+import { isDeepStrictEqual } from 'node:util'
+import { cfg } from './cfg'
+import { split, type Cmd } from '@/idx'
+export const act = async (uId: string, d: Cmd) => {
+  const { key, ids, op, cur, bp } = d,
+    id = ids[0],
+    pr = BigInt(d.amt ?? 0),
+    adm = uId === cfg.ADM
+  const r = await db.$transaction(async t => {
+    await lock(t, key)
+    const prev = await t.order.findUnique({ where: { id: key } })
+    if (prev) {
+      ok(prev.uId === uId && prev.op === op && isDeepStrictEqual(prev.body, d))
+      return key
+    }
+    await t.order.create({ data: { id: key, uId, op, body: d } })
+    await lock(t, uId)
+    if (op === 'fee') {
+      ok(adm && bp !== undefined)
+      await t.setting.upsert({ where: { id: 'main' }, create: { id: 'main', bp }, update: { bp } })
+    } else if (op === 'retry') {
+      ok(adm)
+      await t.withdrawal.update({ where: { id, status: 'PAID' }, data: { status: 'QUEUED' } })
+    } else if (op === 'ntf') await t.user.update({ where: { id: uId }, data: { ntf: id === 'on' } })
+    else if (op === 'dep' || op === 'cash') {
+      const w = await t.wallet.findUnique({ where: { uId } })
+      ok(pr > 0n && (cur === 'TON' ? w : op === 'dep' && pr <= 10000n), 'Проверьте сумму и кошелёк')
+      if (op === 'dep')
+        await t.deposit.create({ data: { id: key, uId, address: cur === 'TON' ? w!.address : 'XTR', amt: pr } })
+      else {
+        ok(id === w!.address)
+        await t.cash.create({ data: { id: key, uId, amt: pr, address: w!.address } })
+        await post(t, key, cur, uId, '$pending', pr)
+      }
+    } else if (op === 'settle') {
+      ok(adm && d.hash)
+      const a = await t.cash.findUniqueOrThrow({ where: { id } })
+      ok(!a.hash)
+      ok((await t.cash.updateMany({ where: { id, hash: null }, data: { hash: d.hash } })).count === 1)
+      await post(t, key, 'TON', '$pending', '$external', a.amt)
+    } else if (op === 'fav') {
+      const where = { uId, nId: id }
+      if (!(await t.favorite.deleteMany({ where })).count) await t.favorite.create({ data: where })
+    } else if (op === 'sell' || op === 'wd') {
+      for (const nId of [...ids].sort()) {
+        await t.$queryRaw`SELECT id FROM "Nft" WHERE id=${nId} FOR UPDATE`
+        const it = await t.nft.findUniqueOrThrow({ where: { id: nId } })
+        ok(it.ownerId === uId && it.status === 'HELD')
+        await t.nft.update({ where: { id: nId }, data: { status: op === 'sell' ? 'LISTED' : 'PENDING' } })
+        if (op === 'wd') {
+          ok(ids.length === 1)
+          await t.withdrawal.create({ data: { id: key, uId, nId } })
+        } else {
+          ok(pr > 0n)
+          const ls = await t.listing.create({ data: { ownerId: uId, nId, cId: it.cId, pr, cur } })
+          await t.listing.update({ where: { id: ls.id }, data: { status: 'LISTED' } })
+        }
+      }
+    } else {
+      await t.$queryRaw`SELECT id FROM "Listing" WHERE id=${id} FOR UPDATE`
+      const l = await t.listing.findUniqueOrThrow({ where: { id } })
+      const { nId, ownerId, cId, status } = l,
+        free = status === 'LISTED' || (status === 'RESERVED' && l.until && +l.until <= Date.now())
+      const upd = (s: 'LISTED' | 'FROZEN' | 'SOLD' | 'CANCELLED') =>
+        t.listing.update({ where: { id }, data: { status: s, buyer: null, bp: null, until: null } })
+      if (op === 'freeze') {
+        ok(adm && status !== 'SOLD' && status !== 'CANCELLED')
+        await upd(status === 'FROZEN' ? 'LISTED' : 'FROZEN')
+      } else if (op === 'reprice') {
+        ok(free && ownerId === uId && cur === l.cur && pr > 0n)
+        await t.listing.update({ where: { id }, data: { pr, status: 'LISTED', buyer: null, bp: null, until: null } })
+      } else if (op === 'cancel') {
+        ok(free && ownerId === uId)
+        await upd('CANCELLED')
+        await t.nft.update({ where: { id: nId }, data: { status: 'HELD' } })
+      } else {
+        ok(ownerId !== uId && l.cur === cur)
+        if (op === 'offer') {
+          ok(free && pr > 0n && pr < l.pr)
+          await t.offer.upsert({ where: { uId_lId: { uId, lId: id } }, create: { uId, lId: id, pr }, update: { pr } })
+        } else {
+          ok(l.pr === pr, 'Цена изменилась')
+          const reserved = status === 'RESERVED' && l.buyer === uId && l.until && +l.until > Date.now()
+          if (op === 'reserve') {
+            ok(free || reserved, 'Лот занят')
+            ok((await bal(t, uId, cur)) >= pr, 'Недостаточно средств')
+            if (free)
+              await t.listing.update({
+                where: { id },
+                data: {
+                  buyer: uId,
+                  until: new Date(Date.now() + 120000),
+                  status: 'RESERVED',
+                  bp: (await t.setting.findUnique({ where: { id: 'main' } }))?.bp ?? 500
+                }
+              })
+          } else {
+            ok(op === 'buy' && reserved && bp === l.bp, 'Бронь истекла или комиссия изменилась')
+            const { fee, net } = split(pr, bp)
+            await post(t, key, cur, uId, ownerId, net)
+            if (fee) await post(t, key, cur, uId, '$fees', fee)
+            await upd('SOLD')
+            await t.nft.update({ where: { id: nId, ownerId, status: 'LISTED' }, data: { ownerId: uId, status: 'HELD' } })
+            await t.priceHistory.create({ data: { id, nId, cId, buyer: uId, seller: ownerId, pr, cur } })
+          }
+        }
+      }
+    }
+    return key
+  })
+  await live()
+  return r
+}

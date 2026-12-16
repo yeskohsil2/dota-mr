@@ -1,0 +1,69 @@
+x-env: &env
+  DATABASE_URL: ${DATABASE_URL}
+  REDIS_URL: redis://rd:6379
+  BOT_TOKEN: ${BOT_TOKEN}
+  BOT_NAME: ${BOT_NAME}
+  VAULT: ${VAULT}
+  SUPPORT: ${SUPPORT}
+  WEB_URL: ${WEB_URL}
+  ADM: ${ADM}
+  JWT_KEY: ${JWT_KEY}
+  HOOK_KEY: ${HOOK_KEY}
+  TON_ADDRESS: ${TON_ADDRESS}
+  TON_KEY: ${TON_KEY}
+  XTR_RATE: ${XTR_RATE}
+  USD_RATE: ${USD_RATE}
+services:
+  pg:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: market
+      POSTGRES_DB: market
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD, pg_isready, -U, market]
+      interval: 5s
+      retries: 15
+  rd:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory-policy noeviction
+    volumes: [rd:/data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      retries: 15
+  api:
+    image: dota-market:local
+    build: .
+    restart: unless-stopped
+    command: [sh, -c, "npm run migrate && npm run api"]
+    environment:
+      <<: *env
+      REGISTER_WEBHOOK: ${REGISTER_WEBHOOK}
+    depends_on:
+      pg: {condition: service_healthy}
+      rd: {condition: service_healthy}
+    ports: ["127.0.0.1:3000:3000"]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://localhost:3000/health').then(r=>process.exit(+!r.ok))"]
+      interval: 10s
+      retries: 12
+  ub:
+    image: dota-market:local
+    pull_policy: never
+    restart: unless-stopped
+    command: [npm, run, ub]
+    depends_on:
+      api: {condition: service_healthy}
+    environment:
+      <<: *env
+      SESSION_STRING: ${SESSION_STRING}
+      API_ID: ${API_ID}
+      API_HASH: ${API_HASH}
+      TRANSFER_CAP: ${TRANSFER_CAP:-0}
+volumes:
+  pg:
+  rd:
