@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { motion } from 'framer-motion'
 import {
+  BookOpen,
   Heart,
   Search,
   SlidersHorizontal,
@@ -15,6 +16,7 @@ import {
   Clock3,
   X
 } from 'lucide-react'
+import { Catalog, GiftArt, background } from './cat'
 import { type It } from '@/idx'
 import { useMS, open, set, hpt, fmt, val, act, diff, name, tr, type Props, type St } from './data'
 import { BSheet, Ton, Money, Chart, Empty } from './ui'
@@ -52,7 +54,9 @@ export const NCard = ({ it, p, list = false, action }: { it: It; p: Props; list?
       onPointerLeave={() => clearTimeout(tm.current)}
     >
       <button className="art" onClick={detail}>
-        <motion.img layoutId={'gift' + it.id} src={it.img} alt={name(it.cId)} draggable={false} />
+        <GiftArt it={it}>
+          <motion.img layoutId={'gift' + it.id} src={it.img} alt={name(it.cId)} draggable={false} />
+        </GiftArt>
         {!list && l && (
           <span className="arttags">
             {fresh(it) ? (
@@ -146,6 +150,7 @@ const Filter = ({ ls, p, f, apply }: { ls: It[]; p: Props; f: typeof defaults; a
                 })
               }
             >
+              {idx === 2 && <span className="dot" style={background(a)} />}
               {name(a)} {b}
             </button>
           ))}
@@ -340,11 +345,30 @@ export const Mkt = ({ p, el }: { p: Props; el: HTMLElement | null }) => {
     <>
       <div className="heading row">
         <h1>{an ? tr('Аналитика', 'Analytics') : tr('Маркет', 'Market')}</h1>
-        <button className="chip" onClick={() => analytics(!an)}>
-          {an ? <LayoutGrid size={17} /> : <ChartNoAxesCombined size={18} />}
-          {an ? tr('Маркет', 'Market') : tr('Аналитика', 'Analytics')}
-        </button>
+        <div className="row market-links">
+          {!an && (
+            <button className="chip" onClick={() => open('catalog')}>
+              <BookOpen size={17} />
+              {tr('Каталог', 'Catalog')}
+            </button>
+          )}
+          <button className="chip" onClick={() => analytics(!an)}>
+            {an ? <LayoutGrid size={17} /> : <ChartNoAxesCombined size={18} />}
+            {an ? tr('Маркет', 'Market') : tr('Аналитика', 'Analytics')}
+          </button>
+        </div>
       </div>
+      {sheet === 'catalog' && (
+        <Catalog
+          p={p}
+          show={id => {
+            clear()
+            set({ col: id })
+            open()
+            el?.scrollTo(0, 0)
+          }}
+        />
+      )}
       {an ? (
         <Analytics p={p} />
       ) : (
@@ -387,7 +411,7 @@ export const Mkt = ({ p, el }: { p: Props; el: HTMLElement | null }) => {
                   className={'chip ' + (col === v.cId ? 'active' : '')}
                   onClick={() => set({ col: col === v.cId ? '' : v.cId })}
                 >
-                  <img src={v.img} />
+                  <img loading="lazy" src={v.img} />
                   {name(v.cId)}
                   <span className="row">
                     <Ton size={13} />

@@ -1,5 +1,6 @@
 import { type Snap, type Cmd, type It, unit } from '@/idx'
 import gifts from './gifts.json'
+import samples from './samples.json'
 const dt = (min: number) => new Date(Date.now() - min * 60000).toISOString()
 const seed = (): Snap => {
   const items: It[] = Array.from({ length: 45 }, (_, i) => {
@@ -69,7 +70,27 @@ const seed = (): Snap => {
     )
   }
 }
-export const read = (): Snap => JSON.parse(localStorage.dm ?? 'null') ?? seed()
+export const read = (): Snap => {
+  const s: Snap = JSON.parse(localStorage.dm ?? 'null') ?? seed()
+  const ids = new Set(s.items.map(v => v.id))
+  samples.forEach(({ id, attr }, i) => {
+    if (ids.has(id)) return
+    const cId = id.split('-')[0],
+      at = dt(1500 + i),
+      ownerId = String(500 + i)
+    s.items.push({
+      id,
+      cId,
+      attr: attr as It['attr'],
+      img: '/gifts/cards/' + cId + '.webp',
+      at,
+      ownerId,
+      status: 'LISTED',
+      ls: { id, ownerId, status: 'LISTED', at, cur: 'TON', pr: String((15 + ((i * 31) % 903)) * 1e8) }
+    })
+  })
+  return s
+}
 export const write = (body: Cmd) => {
   const s = read(),
     { op, ids, cur, amt = '0', key } = body,

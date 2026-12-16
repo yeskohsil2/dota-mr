@@ -19,7 +19,7 @@ const Ticker = ({ st }: { st: St }) => (
     <div>
       {[0, 1].map(i => (
         <div key={i} className="tape">
-          {st.map(v => (
+          {st.slice(0, 12).map(v => (
             <span className="row" key={v.cId}>
               <img src={v.img} />
               {name(v.cId)}

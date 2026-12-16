@@ -39,7 +39,10 @@ const start = async () => {
         if (!(await db.user.findUnique({ where: { id: ownerId } }))) continue
         const it = await db.nft.findUnique({ where: { id } })
         if (it && (it.status !== 'WITHDRAWN' || it.msg === msg)) continue
-        const attr = g.attributes.flatMap(a => ('rarityPermille' in a ? [[a.name, a.rarityPermille / 10 + '%']] : []))
+        const attr = [Api.StarGiftAttributeModel, Api.StarGiftAttributeBackdrop, Api.StarGiftAttributePattern].map(kind => {
+          const a = g.attributes.find(v => v instanceof kind)
+          return a && 'rarityPermille' in a ? [a.name, a.rarityPermille / 10 + '%'] : ['', '']
+        })
         const model = g.attributes.find(a => a instanceof Api.StarGiftAttributeModel)
         const doc = model?.document
         const thumb = doc instanceof Api.Document && doc.thumbs?.find(a => a instanceof Api.PhotoSize)

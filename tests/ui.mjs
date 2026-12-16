@@ -5,7 +5,7 @@ p.on('pageerror', e => console.log(e.message))
 p.on('console', v => {
   if (v.type() === 'error') console.log(v.text().slice(0, 100))
 })
-await p.goto('http://localhost:5173')
+await p.goto(process.env.URL ?? 'http://localhost:5173')
 for (const [width, height] of [
   [1280, 880],
   [390, 844]
@@ -45,7 +45,7 @@ await click('Выставлены')
 assert.equal(await p.locator('.card').count(), 1)
 await p.getByRole('tab', { name: 'Маркет' }).click()
 await p.waitForTimeout(450)
-await p.locator('.search input').fill('Magic')
+await p.locator('.search input').fill('Magic Potion')
 await p.waitForTimeout(300)
 assert.equal(await p.locator('.card').count(), 3)
 await p.locator('.sq').first().click()
