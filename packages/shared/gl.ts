@@ -1,4 +1,6 @@
 export const gl = {
+  anim: 'animation',
+  docId: 'document identifier',
   u: 'user',
   it: 'item',
   i: 'index',

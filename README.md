@@ -47,3 +47,11 @@ node tests/ui.mjs
 Снимок [Changes API](https://api.changes.tg/) по /gifts, /models, /backdrops и /symbols включает 125 коллекций, 8059 моделей, 80 фонов и 717 названий символов. В index.json значения редкости хранятся в промилле. Превью собраны из [gift-mono-finder](https://github.com/chiikabu/gift-mono-finder), [telegram-gifts](https://github.com/nxrix/telegram-gifts) и [Changes](https://changes.tg). Веб-клиент загружает локальные WebP по коллекциям. Условия использования графики для коммерческой публикации следует проверить у правообладателей.
 
 Для проверки каталога выполните npm test и при запущенном Vite — node tests/catalog.mjs.
+
+## Анимации
+
+Витрина содержит 139 зацикленных WebP. Остальные модели запрашиваются по ID документа Changes. Vite и Fastify конвертируют TGS в WebP при первом открытии. Кэш процесса ограничен 64 МиБ, браузер хранит результат до 7 дней. При экономии трафика, ограничении движения или ошибке остаётся статичное превью.
+
+В Docker зависимости установлены. Для локального запуска нужны curl и Python 3 с Pillow и rlottie-python==1.3.8 в активном окружении. Для работы без доступа к Changes заранее выполните `python3 apps/api/cache.py` или `docker compose exec api python3 apps/api/cache.py`. Команда сохраняет исходники в .tgs и при повторном запуске докачивает недостающие.
+
+Проверка в Chromium при запущенном Vite — `node tests/motion.mjs && node tests/catalog.mjs`.

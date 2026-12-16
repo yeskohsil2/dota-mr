@@ -30,3 +30,16 @@ it('В каждом атласе достаточно ячеек для всех
     expect([img.width, img.height]).toEqual([w * 128, Math.ceil(n / w) * 128])
   }
 })
+it('У всех моделей есть документ, локальные WebP содержат анимацию', async () => {
+  const ready: Record<string, string> = JSON.parse(readFileSync('apps/web/src/ready.json', 'utf8'))
+  const docs = new Map(gifts.flatMap(g => g.models.map(([m, , id]) => [g.id + ':' + m, id] as const)))
+  expect(docs.size).toBe(8059)
+  expect([...docs.values()].every(id => id && /^\d+$/.test(id))).toBe(true)
+  for (const g of gifts) expect(ready[g.id + ':' + g.models[0][0]]).toBe(g.models[0][2])
+  for (const [k, id] of Object.entries(ready)) {
+    expect(docs.get(k)).toBe(id)
+    const m = await sharp('apps/web/public/motion/' + id + '.webp', { animated: true }).metadata()
+    expect(m.pages).toBeGreaterThan(1)
+    expect(m.loop).toBe(0)
+  }
+})

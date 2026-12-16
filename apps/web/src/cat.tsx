@@ -1,4 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import docs from './ready.json'
+import { useReducedMotion, useInView } from 'framer-motion'
+import { useMS } from './data'
+import { useState, useRef, useEffect, cloneElement, type ReactElement, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Check, Search } from 'lucide-react'
 import { BSheet } from './ui'
@@ -22,7 +25,7 @@ export const background = (v: string) => {
 }
 export const Pattern = ({ bg, sym, children }: { bg: string; sym: string; children: ReactNode }) => {
   const i = palette.symbols.indexOf(sym)
-  const mask = symbol(i)
+  const mask = sprite('masks', i, palette.symbols.length, 27)
   return (
     <span className="pattern" style={background(bg)}>
       {i >= 0 &&
@@ -41,21 +44,68 @@ export const Pattern = ({ bg, sym, children }: { bg: string; sym: string; childr
     </span>
   )
 }
-export const GiftArt = ({ it, children, hero = false }: { it: It; children: ReactNode; hero?: boolean }) =>
-  (it.img.startsWith('data:') || it.img.startsWith('/gifts/cards/')) && colors[it.attr[1]?.[0]] ? (
-    <span className={hero ? 'back hero' : 'back'}>
-      <Pattern bg={it.attr[1][0]} sym={it.attr[2]?.[0]}>
-        {children}
-      </Pattern>
+const ready: Record<string, string> = docs
+const local = new Set(Object.values(ready))
+const url = (id?: string) => (id ? (local.has(id) ? '/motion/' : '/anim/') + id + '.webp' : '')
+const save = (navigator as Navigator & { connection?: { saveData: boolean } }).connection?.saveData
+const useAnim = (src: string) => {
+  const reduce = useReducedMotion()
+  const [img, set] = useState('')
+  useEffect(() => {
+    if (!src || reduce || save) return
+    const im = new Image()
+    const tm = window.setTimeout(
+      () => {
+        im.onload = () => set(src)
+        im.src = src
+      },
+      src.startsWith('/motion/') ? 0 : 180
+    )
+    return () => {
+      clearTimeout(tm)
+      im.onload = null
+    }
+  }, [src, reduce])
+  return !reduce && img === src ? img : ''
+}
+export const GiftArt = ({
+  it,
+  children,
+  hero = false
+}: {
+  it: It
+  children: ReactElement<{ src: string }>
+  hero?: boolean
+}) => {
+  const ref = useRef<HTMLSpanElement>(null)
+  const visible = useInView(ref)
+  const active = useMS(s => hero || !s.sheet)
+  const model = it.attr[0]?.[0],
+    bg = it.attr[1]?.[0]
+  const docId = ready[it.cId + ':' + model]
+  const play = visible && active && !!colors[bg] && !save
+  const { data } = useQuery({ ...catalog, enabled: play && !docId && !!model })
+  const src = url(docId ?? data?.find(g => norm(g.id) === norm(it.cId))?.models.find(m => m[0] === model)?.[2])
+  const anim = useAnim(play ? src : '')
+  const pattern = colors[bg] && (anim || it.img.startsWith('data:') || it.img.startsWith('/gifts/cards/'))
+  return (
+    <span ref={ref} className={hero ? 'back hero' : 'back'} data-motion={docId && !save ? src : undefined}>
+      {pattern ? (
+        <Pattern bg={bg} sym={it.attr[2]?.[0]}>
+          {anim ? cloneElement(children, { src: anim }) : children}
+        </Pattern>
+      ) : (
+        children
+      )}
     </span>
-  ) : (
-    <>{children}</>
   )
+}
 const load = async (): Promise<Gift[]> => {
   const r = await fetch('/gifts/index.json')
   if (!r.ok) throw Error('Каталог недоступен')
   return r.json()
 }
+export const catalog = { queryKey: ['gift-catalog'], queryFn: load, staleTime: Infinity }
 const tabs = ['models', 'bg', 'symbols'] as const
 const labels = ['Модели', 'Фоны', 'Символы']
 const Builder = ({
@@ -87,6 +137,7 @@ const Builder = ({
     model = g.models[sel[0]],
     bg = g.bg[sel[1]][0],
     sym = g.symbols[sel[2]][0]
+  const anim = useAnim(url(model[2]))
   const lots = p.s.items.filter(it => norm(it.cId) === norm(g.id) && it.ls?.status === 'LISTED')
   return (
     <>
@@ -101,7 +152,11 @@ const Builder = ({
       </div>
       <div className="sample">
         <Pattern bg={bg} sym={sym}>
-          <span className="model" style={sprite(g.id, sel[0], g.models.length, 10)} />
+          {anim ? (
+            <img className="model" src={anim} alt={model[0]} />
+          ) : (
+            <span className="model" style={sprite(g.id, sel[0], g.models.length, 10)} />
+          )}
           <span className="legend">
             <b>{model[0]}</b>
             <span>
@@ -157,7 +212,7 @@ const Builder = ({
   )
 }
 export const Catalog = ({ p, show }: { p: Props; show: (id: string) => void }) => {
-  const { data, error, refetch } = useQuery({ queryKey: ['gift-catalog'], queryFn: load, staleTime: Infinity })
+  const { data, error, refetch } = useQuery(catalog)
   const [q, find] = useState(''),
     [g, pick] = useState<Gift>()
   const rows = data

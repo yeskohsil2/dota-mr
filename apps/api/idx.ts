@@ -1,3 +1,4 @@
+import { attach } from './motion'
 import Fastify from 'fastify'
 import jwt from '@fastify/jwt'
 import rate from '@fastify/rate-limit'
@@ -17,7 +18,15 @@ const app = Fastify({ bodyLimit: 65536 })
 await app.register(jwt, { secret: cfg.JWT_KEY })
 await app.register(rate, { max: 180, timeWindow: 60000, redis: rd })
 await app.register(ws)
-await app.register(files, { root: resolve('apps/web/dist'), wildcard: true })
+attach(app, resolve('apps/web/public'))
+await app.register(files, {
+  root: resolve('apps/web/dist'),
+  preCompressed: true,
+  setHeaders(res, path) {
+    if (path.includes('/assets/')) res.header('Cache-Control', 'public, max-age=31536000, immutable')
+    if (path.includes('/motion/')) res.header('Cache-Control', 'public, max-age=604800')
+  }
+})
 const json = (v: unknown) => JSON.stringify(v, (_, x: unknown) => (typeof x === 'bigint' ? String(x) : x))
 app.setErrorHandler((e, req, res) => {
   const code = e instanceof z.ZodError ? 400 : e instanceof Error && 'statusCode' in e ? Number(e.statusCode) : 500

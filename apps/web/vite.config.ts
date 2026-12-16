@@ -1,8 +1,40 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
+import { attach } from '../api/motion'
+import fastify from 'fastify'
 import { defineConfig } from 'vite'
 import tailwind from '@tailwindcss/vite'
 import { fileURLToPath } from 'node:url'
 export default defineConfig({
-  plugins: [tailwind()],
+  plugins: [
+    tailwind(),
+    {
+      name: 'compress-static',
+      writeBundle({ dir }, bundle) {
+        if (!dir) return
+        for (const file of [...Object.keys(bundle).filter(k => /\.(css|js)$/.test(k)), 'gifts/index.json']) {
+          const path = join(dir, file)
+          const d = readFileSync(path)
+          writeFileSync(path + '.br', brotliCompressSync(d, { params: { [constants.BROTLI_PARAM_QUALITY]: 6 } }))
+          writeFileSync(path + '.gz', gzipSync(d))
+        }
+      }
+    },
+    {
+      name: 'gift-motion',
+      configureServer(server) {
+        const app = fastify()
+        attach(app, server.config.publicDir)
+        server.middlewares.use(async (req, res, next) => {
+          if (!req.url?.startsWith('/anim/') || req.method !== 'GET') return next()
+          const r = await app.inject(req.url)
+          res.writeHead(r.statusCode, r.headers)
+          res.end(r.rawPayload)
+        })
+      }
+    }
+  ],
   resolve: { alias: { '@': fileURLToPath(new URL('../../packages/shared', import.meta.url)) } },
   build: {
     rollupOptions: {
@@ -12,5 +44,10 @@ export default defineConfig({
     },
     chunkSizeWarningLimit: 1300
   },
-  server: { proxy: { '/api': 'http://localhost:3000', '/live': { target: 'ws://localhost:3000', ws: true } } }
+  server: {
+    proxy: {
+      '/api': 'http://localhost:3000',
+      '/live': { target: 'ws://localhost:3000', ws: true }
+    }
+  }
 })

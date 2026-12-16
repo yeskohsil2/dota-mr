@@ -4,16 +4,9 @@ import { hpt, nav, open, useMS, tr } from './data'
 import { Avatar } from './ui'
 import type { Snap } from '@/idx'
 const tabs = [
-  <path d="M3.5 9.2 12 2.5l8.5 6.7v10.4c0 1-.7 1.7-1.7 1.7H5.2c-1 0-1.7-.7-1.7-1.7ZM9.1 21V12h5.8v9" />,
-  <>
-    <circle cx="12" cy="7.7" r="5" />
-    <path d="M6.9 21v-5.2c0-3 2.3-5.3 5.1-5.3s5.1 2.3 5.1 5.3V21" stroke="#171719" strokeWidth="4" />
-    <path d="M6.9 21v-5.2c0-3 2.3-5.3 5.1-5.3s5.1 2.3 5.1 5.3V21" />
-  </>,
-  <>
-    <rect x="3" y="7.9" width="18" height="4" rx="1.4" />
-    <path d="M4.5 12v7.2c0 1 .8 1.8 1.8 1.8h11.4c1 0 1.8-.8 1.8-1.8V12M12 21V8C12 1 5 1 5 5.1 5 7 7 8 12 8c5 0 7-1 7-2.9C19 1 12 1 12 8" />
-  </>
+  <path d="M3 11q0-1.7 1.4-2.8l5.5-4.5q2.1-1.7 4.2 0l5.5 4.5Q21 9.3 21 11l-.7 7.2Q20 21 17 21H7q-3 0-3.3-2.8ZM9 14l3-3 3 3-3 3Z" />,
+  <path d="M4.5 11v7a3 3 0 0 0 3 3h9a3 3 0 0 0 3-3v-7M2.5 9l2-5q.4-1 2-1h11q1.6 0 2 1l2 5c0 3.8-5.8 4.2-6.3.4-.3 3.8-6.1 3.8-6.4 0-.5 3.8-6.3 3.4-6.3-.4ZM9 17h6" />,
+  <path d="M3 7l8-4.3q1-.5 2 0L21 7l-8 4.4q-1 .5-2 0ZM3 12l8 4.4q1 .5 2 0l8-4.4M3 17l8 4.4q1 .5 2 0l8-4.4" />
 ]
 const routes = [5, 0, 1]
 export const NBar = ({ hide, badges, u }: { hide: boolean; badges: number[]; u: Snap['u'] }) => {
@@ -45,12 +38,21 @@ export const NBar = ({ hide, badges, u }: { hide: boolean; badges: number[]; u: 
     scale(1)
   }
   const near = (n: number) => Math.max(0, Math.min(2, Math.round(n / w)))
+  const hidden = hide && !drag
   return (
     <motion.div
       className="dock"
       aria-label="Навигация"
-      animate={{ y: hide && !drag ? 105 : 0, opacity: hide && !drag ? 0 : 1 }}
-      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+      initial={false}
+      style={{ pointerEvents: hidden ? 'none' : 'auto' }}
+      animate={{ y: hidden && !reduce ? 96 : 0, opacity: hidden ? 0 : 1, scale: hidden && !reduce ? 0.96 : 1 }}
+      transition={
+        reduce
+          ? { duration: 0.12 }
+          : hidden
+            ? { duration: 0.32, ease: [0.4, 0, 0.7, 1] }
+            : { duration: 0.4, ease: [0.2, 0.8, 0.2, 1] }
+      }
     >
       <button
         className={'orb more ' + (page === 2 || page === 3 ? 'current' : '')}
@@ -64,15 +66,12 @@ export const NBar = ({ hide, badges, u }: { hide: boolean; badges: number[]; u: 
           height="24"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.9"
+          strokeWidth="1.75"
           strokeLinejoin="round"
         >
-          {[0, 90, 180, 270].map(angle => (
-            <path
-              key={angle}
-              transform={'rotate(' + angle + ' 12 12)'}
-              d="M9.2 3.2q0-1 1-1h3.6q1 0 1 1v2.5L12 8.4 9.2 5.7Z"
-            />
+          <path d="M5 6h5l2 3h7q2 0 2 2v7q0 2-2 2H5q-2 0-2-2V8q0-2 2-2Z" />
+          {[8, 12, 16].map(x => (
+            <circle key={x} cx={x} cy="14.5" r="1.1" fill="currentColor" stroke="none" />
           ))}
         </svg>
         {tr('Другое', 'More')}
@@ -161,7 +160,7 @@ export const NBar = ({ hide, badges, u }: { hide: boolean; badges: number[]; u: 
                 height="24"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth={i === 1 ? 2.55 : 2}
+                strokeWidth="1.75"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >

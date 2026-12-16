@@ -1,3 +1,4 @@
+import { useBoot } from './boot'
 import { useEffect, useRef, useState, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClientProvider, useQuery } from '@tanstack/react-query'
@@ -42,6 +43,7 @@ const App = () => {
     [scroll, glass] = useState(false),
     reduce = useReducedMotion()
   const pos = useRef([0, 0, 0, 0, 0, 0]),
+    delta = useRef(0),
     tm = useRef(0),
     start = useRef(0)
   const {
@@ -50,6 +52,7 @@ const App = () => {
     isFetching
   } = useQuery({ queryKey: ['snap'], queryFn: snap, refetchInterval: demo ? false : 15000 })
   const st = useMemo(() => (s ? stats(s) : []), [s])
+  useBoot(!!s, !!error)
   useProof()
   useEffect(() => {
     if (demo) return
@@ -75,7 +78,11 @@ const App = () => {
     }
   }, [])
   useEffect(() => {
+    delta.current = 0
+    fade(false)
+    glass(pos.current[tab] > 8)
     if (el) el.scrollTop = pos.current[tab]
+    return () => clearTimeout(tm.current)
   }, [tab, el])
   useEffect(() => {
     let last = performance.now(),
@@ -147,12 +154,22 @@ const App = () => {
           if (start.current && e.changedTouches[0].clientY - start.current > 85) refresh()
         }}
         onScroll={e => {
-          const y = e.currentTarget.scrollTop
+          const y = Math.max(
+            0,
+            Math.min(e.currentTarget.scrollTop, e.currentTarget.scrollHeight - e.currentTarget.clientHeight)
+          )
+          const dy = y - pos.current[tab]
+          if (!dy) return
+          delta.current = dy * delta.current < 0 ? dy : delta.current + dy
           glass(y > 8)
-          fade(y > pos.current[tab] + 2 && y > 40)
+          if (y < 32 || delta.current <= -6) fade(false)
+          else if (delta.current >= 16) fade(true)
           pos.current[tab] = y
           clearTimeout(tm.current)
-          tm.current = window.setTimeout(() => fade(false), 450)
+          tm.current = window.setTimeout(() => {
+            delta.current = 0
+            fade(false)
+          }, 700)
         }}
       >
         {error && (

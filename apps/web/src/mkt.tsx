@@ -55,7 +55,14 @@ export const NCard = ({ it, p, list = false, action }: { it: It; p: Props; list?
     >
       <button className="art" onClick={detail}>
         <GiftArt it={it}>
-          <motion.img layoutId={'gift' + it.id} src={it.img} alt={name(it.cId)} draggable={false} />
+          <motion.img
+            loading="lazy"
+            decoding="async"
+            layoutId={'gift' + it.id}
+            src={it.img}
+            alt={name(it.cId)}
+            draggable={false}
+          />
         </GiftArt>
         {!list && l && (
           <span className="arttags">
