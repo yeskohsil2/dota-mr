@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, Box, X, Star } from 'lucide-react'
+import { LockKeyhole, ArrowRight, Box, X, Star } from 'lucide-react'
 import { unit, type Snap } from '@/idx'
 import { open, hpt, fmt, tr } from './data'
 export const Ton = ({ size = 17 }: { size?: number }) => (
@@ -92,24 +92,35 @@ export const BSheet = ({ children, full = false, title }: { children: ReactNode;
     </div>
   )
 }
-export const Swipe = ({ cb, label }: { cb: () => void; label: string }) => {
+export const Swipe = ({
+  cb,
+  label,
+  disabled = false,
+  children
+}: {
+  cb: () => void
+  label: string
+  disabled?: boolean
+  children?: ReactNode
+}) => {
   const ref = useRef<HTMLDivElement>(null),
     [done, setDone] = useState(false)
   const submit = () => {
-    if (done) return
+    if (done || disabled) return
     setDone(true)
     cb()
     setTimeout(() => setDone(false), 1500)
   }
   return (
-    <div ref={ref} className="swipe">
-      {done ? '…' : label}
+    <div ref={ref} className={disabled ? 'swipe locked' : 'swipe'}>
+      {children ?? (done ? '…' : label)}
       <motion.button
+        disabled={disabled}
         aria-label={label}
         onKeyDown={e => {
           if (e.key === 'Enter' || e.key === ' ') submit()
         }}
-        drag="x"
+        drag={disabled ? false : 'x'}
         dragConstraints={ref}
         dragElastic={0}
         dragMomentum={false}
@@ -121,7 +132,7 @@ export const Swipe = ({ cb, label }: { cb: () => void; label: string }) => {
           }
         }}
       >
-        <ArrowRight />
+        {disabled ? <LockKeyhole size={20} /> : <ArrowRight />}
       </motion.button>
     </div>
   )

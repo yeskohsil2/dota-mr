@@ -18,7 +18,7 @@ type MS = {
   anim: boolean
 }
 export const useMS = create<MS>(() => ({
-    tab: 5,
+    tab: 0,
     dir: 1,
     sheet: '',
     id: '',

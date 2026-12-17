@@ -28,8 +28,6 @@ const slide = async () => {
   await p.mouse.up()
   await p.waitForTimeout(750)
 }
-await p.getByRole('tab', { name: 'Маркет' }).click()
-await p.locator('.search input').first().waitFor()
 await p.locator('.buy').first().click()
 await p.waitForTimeout(600)
 await slide()

@@ -1491,26 +1491,45 @@ section.stack {
 }
 .consent .swipe {
   font-size: 15px;
-}
-.locked {
-  background: #151517;
-  box-shadow: inset 0 0 0 1px var(--stroke);
   overflow: hidden;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 10px;
-  color: #d7d7dc;
+  user-select: none;
+  transition: background 0.2s;
 }
-.locked span {
+.consent .swipe b {
+  position: relative;
+  font-weight: 600;
+}
+.consent .swipe button {
+  opacity: 1;
+}
+.consent .locked {
+  background: #1b1b1f;
+  box-shadow: inset 0 0 0 1px var(--stroke);
+}
+.consent .locked button {
+  background: #39393e;
+  color: #eee;
+  cursor: wait;
+}
+.consent .track {
   position: absolute;
   inset: 0 auto 0 0;
-  background: var(--accent-soft);
-  transition: width 1s linear;
+  pointer-events: none;
 }
-.locked b,
-.locked svg {
-  position: relative;
+.locked .track {
+  background: var(--accent-soft);
+  transition: width 0.3s linear;
+}
+.consent .target {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 50px;
+  height: 50px;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  pointer-events: none;
 }
 .consent :focus-visible {
   outline: 2px solid #fff;
@@ -1535,7 +1554,7 @@ section.stack {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .locked span {
+  .locked .track {
     transition: none;
   }
 }

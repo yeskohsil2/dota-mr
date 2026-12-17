@@ -18,8 +18,6 @@ try {
   }
   await p.locator('.glyph').first().waitFor()
   assert.equal(await p.locator('.glyph').count(), 3)
-  await p.getByRole('tab', { name: 'Маркет' }).click()
-  await p.locator('.search input').first().waitFor()
   await screen('market2')
   await click('Каталог')
   await p.locator('.tile').first().waitFor()

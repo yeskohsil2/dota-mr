@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { LockKeyhole, ArrowRight } from 'lucide-react'
+import { ArrowRight, ChevronsRight } from 'lucide-react'
 import { DOC_REV, READ_MS } from '@/idx'
 import { accept, gate, q, err, hpt } from './data'
 import { done } from './boot'
@@ -117,15 +117,13 @@ const Read = ({ data }: { data: Doc[] }) => {
       </div>
       <footer>
         <p>Свайпом я принимаю условия пользования и&nbsp;политику конфиденциальности.</p>
-        {left || busy ? (
-          <div className="swipe locked" role="timer" aria-disabled="true">
-            <span style={{ width: (1 - (left * 1000) / READ_MS) * 100 + '%' }} />
-            <LockKeyhole size={19} />
-            <b>{busy ? 'Сохраняем…' : 'Свайп через ' + left + ' с'}</b>
-          </div>
-        ) : (
-          <Swipe cb={submit} label="Свайп для входа" />
-        )}
+        <Swipe cb={submit} disabled={left > 0 || busy} label="Свайп вправо, чтобы принять документы и войти">
+          <span className="track" style={{ width: (1 - (left * 1000) / READ_MS) * 100 + '%' }} />
+          <b>{busy ? 'Сохраняем…' : 'Свайп вправо'}</b>
+          <span className="target" role="timer">
+            {left > 0 ? left + ' с' : <ChevronsRight size={22} />}
+          </span>
+        </Swipe>
       </footer>
     </section>
   )
