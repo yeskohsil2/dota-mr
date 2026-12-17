@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { it, expect } from 'vitest'
 import { consent } from '../apps/api/legal'
 import { DOC_REV, READ_MS } from '@/idx'
@@ -15,3 +16,8 @@ it.each([{ terms: DOC_REV }, { privacy: DOC_REV }, { ...body, terms: 'old' }, { 
     expect(() => consent(claim, v)).toThrow()
   }
 )
+
+it.each(['terms', 'privacy'])('Версия %s соответствует экрану согласия', doc => {
+  const html = readFileSync('apps/web/public/' + doc + '.html', 'utf8')
+  expect(html).toContain('data-rev="' + DOC_REV + '"')
+})

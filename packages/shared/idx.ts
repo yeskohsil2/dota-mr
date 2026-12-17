@@ -1,5 +1,5 @@
 import { z } from 'zod'
-export const DOC_REV = '1.1',
+export const DOC_REV = '1.2',
   READ_MS = 15000
 export const WD_ST = 25,
   cur = z.enum(['TON', 'XTR']),

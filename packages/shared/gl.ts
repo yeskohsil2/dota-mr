@@ -49,6 +49,8 @@ export const gl = {
   init: 'initialization',
   vInit: 'validateInitData',
   hPay: 'handlePayment',
+  autoStars: 'automatic gift conversion to Telegram Stars',
+  GiftRef: 'gift message and catalog identifier',
   chatKey: 'vault chat verification key',
   chatPeer: 'vault private dialog peer',
   checkChat: 'check vault dialog',

@@ -1,6 +1,7 @@
 import { TelegramClient, Api } from 'telegram'
 import { StringSession } from 'telegram/sessions/index.js'
 import { LogLevel } from 'telegram/extensions/Logger.js'
+import { autoStars } from './stars'
 import { chatPeer } from './chat'
 import { Worker } from 'bullmq'
 import { z } from 'zod'
@@ -27,6 +28,7 @@ const start = async () => {
   ok(await cl.isUserAuthorized())
   const me = await cl.getMe()
   ok(!me.bot && me.username?.toLowerCase() === cfg.VAULT.toLowerCase(), 'Проверьте VAULT и SESSION_STRING')
+  const stars = await autoStars(cl, me.id.toString(), rd, connection, msg => notify(cfg.ADM, msg))
   const peer = chatPeer(cl)
   const chat = new Worker<{ uId: string; vault: string }, boolean>(
     'chat',
@@ -44,9 +46,14 @@ const start = async () => {
     let offset = ''
     do {
       const page: Api.payments.SavedStarGifts = await cl.invoke(
-        new Api.payments.GetSavedStarGifts({ peer: new Api.InputPeerSelf(), offset, limit: 100, excludeUnlimited: true })
+        new Api.payments.GetSavedStarGifts({ peer: new Api.InputPeerSelf(), offset, limit: 100 })
       )
-      for (const { gift: g, msgId: msg, fromId, refunded } of page.gifts) {
+      for (const saved of page.gifts) {
+        const { gift: g, msgId: msg, fromId, refunded } = saved
+        if (g instanceof Api.StarGift) {
+          await stars.sync(saved)
+          continue
+        }
         if (!(g instanceof Api.StarGiftUnique) || !(fromId instanceof Api.PeerUser) || !msg || refunded) continue
         const id = g.slug,
           ownerId = fromId.userId.toString(),
