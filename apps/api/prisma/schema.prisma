@@ -94,6 +94,7 @@ model Withdrawal {
   nId    String
   uId    String
   status String   @default("PENDING")
+  free   Boolean  @default(false)
   charge String?  @unique
   at     DateTime @default(now())
 

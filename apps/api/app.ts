@@ -171,7 +171,10 @@ await app.register(
         const trade = await db.priceHistory.findUnique({ where: { id: d.ids[0] } })
         if (trade) void run(notify(trade.seller, 'Продан подарок ' + trade.nId))
       }
-      return { id, url: d.op === 'wd' || (d.op === 'dep' && d.cur === 'XTR') ? await invoice(id, uId) : undefined }
+      return {
+        id,
+        url: (d.op === 'wd' && !d.freeWd) || (d.op === 'dep' && d.cur === 'XTR') ? await invoice(id, uId) : undefined
+      }
     })
     api.get('/nonce', req => nonce((req.user as { sub: string }).sub).then(payload => ({ payload })))
     api.post('/proof', async req => {
@@ -224,6 +227,7 @@ await app.register(
         bp: s?.bp ?? 500,
         bal: { TON: ton, XTR: stars },
         market: cfg.TON_ADDRESS,
+        freeWd: cfg.FREE_WITHDRAW,
         rate: cfg.XTR_RATE,
         usd: cfg.USD_RATE,
         bot: cfg.BOT_NAME,

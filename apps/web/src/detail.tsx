@@ -2,7 +2,7 @@ import { GiftArt } from './cat'
 import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { ChevronRight, Star, Check, Heart } from 'lucide-react'
-import { minor, split, unit, type It } from '@/idx'
+import { WD_ST, minor, split, unit, type It } from '@/idx'
 import { stamp, source } from './quotes'
 import { open, set, act, hpt, demo, name, diff, fmt, val, type Props, nav } from './data'
 import { BSheet, Money, Chart, Swipe } from './ui'
@@ -117,18 +117,21 @@ export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) =>
     )
   if (sheet === 'wd') {
     const wd = s.wd.find(v => v.nId === it.id)
-    const idx = ['PAID', 'QUEUED', 'SENDING', 'WITHDRAWN'].indexOf(wd?.status ?? '')
+    const free = it.status === 'PENDING' ? wd?.free : s.freeWd
+    const steps = ['В очереди', 'Отправляется', 'Готово']
+    if (!free) steps.unshift('Оплачено')
+    const idx = ['PAID', 'QUEUED', 'SENDING', 'WITHDRAWN'].slice(free ? 1 : 0).indexOf(wd?.status ?? '')
     return (
       <BSheet title="Вывести подарок">
         <img className="thumb" src={it.img} />
         <h2>
           {name(it.cId)} #{it.id.split('-')[1]}
         </h2>
-        <p>Подарок будет отправлен в ваш Telegram. Стоимость вывода — 25 Stars.</p>
+        <p>Подарок будет отправлен в ваш Telegram. {free ? 'Вывод бесплатный.' : `Стоимость вывода — ${WD_ST} Stars.`}</p>
         {it.status === 'PENDING' ? (
           <>
-            <progress max={4} value={idx + 1} />
-            {['Оплачено', 'В очереди', 'Отправляется', 'Готово'].map((a, i) => (
+            <progress max={steps.length} value={idx + 1} />
+            {steps.map((a, i) => (
               <div key={a} className={'row ' + (idx >= i ? 'up' : '')}>
                 {idx >= i && <Check />}
                 {a}
@@ -141,9 +144,9 @@ export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) =>
             )}
           </>
         ) : (
-          <button disabled={demo} className="btn" onClick={() => act('wd', [it.id])}>
-            <Star size={18} />
-            {demo ? 'Вывод доступен в Telegram' : 'Оплатить 25 Stars'}
+          <button disabled={demo} className="btn" onClick={() => act('wd', [it.id], { freeWd: s.freeWd })}>
+            {!free && <Star size={18} />}
+            {demo ? 'Вывод доступен в Telegram' : free ? 'Вывести бесплатно' : `Оплатить ${WD_ST} Stars`}
           </button>
         )}
       </BSheet>

@@ -97,7 +97,7 @@ describe.skipIf(!process.env.TEST_DB)('PostgreSQL', async () => {
     a = randomUUID(),
     b = randomUUID(),
     nId = randomUUID()
-  it('API ограничивает доступ и проверяет JWT для WebSocket', async () => {
+  it('API проверяет доступ, режим вывода, однократную отправку и JWT WebSocket', async () => {
     const { app } = await import('../apps/api/app')
     const { DOC_REV } = await import('@/idx')
     const { once } = await import('node:events')
@@ -112,7 +112,50 @@ describe.skipIf(!process.env.TEST_DB)('PostgreSQL', async () => {
       start = Date.now() - 35000
     const auth = app.jwt.sign({ sub, start, accepted: true, rev: DOC_REV }, { expiresIn: '10m' })
     const headers = { authorization: 'Bearer ' + auth, origin: 'https://localhost' }
+    const { cfg } = await import('../apps/api/cfg')
+    const { bot, dispatch, hPay, failFree, claimWd } = await import('../apps/bot/idx')
+    const link = vi.spyOn(bot.api, 'createInvoiceLink').mockResolvedValue('https://t.me/test')
+    const gift = randomUUID()
+    const wd = { ...d('wd', gift), freeWd: true }
+    const send = () => app.inject({ url: '/api/act', method: 'POST', headers, payload: wd })
     try {
+      await db.user.create({ data: { id: sub, name: 'test' } })
+      await db.nft.create({ data: { id: gift, ownerId: sub, cId: 'test', attr: [], img: 'a' } })
+      expect((await send()).statusCode).toBe(409)
+      cfg.FREE_WITHDRAW = true
+      expect((await app.inject({ url: '/api/snap', headers })).json().freeWd).toBe(true)
+      await expect(act(sub, d('wd', gift))).rejects.toThrow('Стоимость')
+      await expect(act(seller, { ...wd, key: randomUUID() })).rejects.toThrow()
+      expect((await send()).json()).toEqual({ id: wd.key })
+      cfg.FREE_WITHDRAW = false
+      expect((await send()).json()).toEqual({ id: wd.key })
+      expect(link).not.toHaveBeenCalled()
+      expect(await db.withdrawal.findUnique({ where: { id: wd.key } })).toMatchObject({
+        free: true,
+        status: 'QUEUED',
+        charge: null
+      })
+      expect(await hPay(sub, wd.key, 25, randomUUID(), 'XTR')).toBe(false)
+      await dispatch()
+      expect((await jobs.getJob(wd.key))?.data).toEqual({ id: wd.key })
+      await (await jobs.getJob(wd.key))?.remove()
+      const claims = await Promise.all([claimWd(wd.key), claimWd(wd.key)])
+      expect(claims.filter(Boolean)).toHaveLength(1)
+      expect(await failFree(wd.key)).toBe(false)
+      await db.withdrawal.update({ where: { id: wd.key, status: 'SENDING' }, data: { status: 'QUEUED' } })
+      expect(await failFree(wd.key)).toBe(true)
+      expect(await failFree(wd.key)).toBe(false)
+      expect(await db.ledgerEntry.count({ where: { oId: wd.key } })).toBe(0)
+      const paid = d('wd', gift)
+      expect((await app.inject({ url: '/api/act', method: 'POST', headers, payload: paid })).json().url).toBe(
+        'https://t.me/test'
+      )
+      expect(await failFree(paid.key)).toBe(false)
+      await db.withdrawal.update({ where: { id: paid.key }, data: { status: 'QUEUED' } })
+      expect(await claimWd(paid.key)).toBe(false)
+      await db.withdrawal.update({ where: { id: paid.key }, data: { status: 'PENDING' } })
+      cfg.FREE_WITHDRAW = true
+      expect(await hPay(sub, paid.key, 25, randomUUID(), 'XTR')).toBe(true)
       expect((await app.inject('/api/snap')).statusCode).toBe(401)
       expect((await app.inject({ url: '/hook', method: 'POST', payload: {} })).statusCode).toBe(403)
       expect(
@@ -140,6 +183,8 @@ describe.skipIf(!process.env.TEST_DB)('PostgreSQL', async () => {
       await rd.set(key, 15, 'EX', 60)
       expect((await app.inject({ url: '/api/nonce', headers })).statusCode).toBe(429)
     } finally {
+      cfg.FREE_WITHDRAW = false
+      link.mockRestore()
       await app.close()
     }
   })

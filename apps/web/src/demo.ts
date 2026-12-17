@@ -39,6 +39,7 @@ const seed = (): Snap => {
     items,
     fav: [],
     bal: { TON: '284500000000', XTR: '5830' },
+    freeWd: false,
     rate: 180,
     usd: 3.45,
     market: '',

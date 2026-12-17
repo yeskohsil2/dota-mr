@@ -10,7 +10,7 @@ bot.command('start', ctx =>
   ctx.reply('Dota Market', { reply_markup: new InlineKeyboard().webApp('Открыть маркет', cfg.WEB_URL) })
 )
 export const invoice = async (id: string, uId: string) => {
-  const w = await db.withdrawal.findUnique({ where: { id, uId, status: 'PENDING' } })
+  const w = await db.withdrawal.findUnique({ where: { id, uId, free: false, status: 'PENDING' } })
   const dep = await db.deposit.findFirst({ where: { id, uId, address: 'XTR', hash: null } })
   ok(w || dep)
   const label = w ? 'Вывод ' + w.nId : 'Пополнение Stars'
@@ -24,7 +24,7 @@ bot.on('pre_checkout_query', async ctx => {
   const valid =
     currency === 'XTR' &&
     !!(
-      ((await db.withdrawal.findUnique({ where: { id, uId, status: 'PENDING' } })) && total_amount === WD_ST) ||
+      ((await db.withdrawal.findUnique({ where: { id, uId, free: false, status: 'PENDING' } })) && total_amount === WD_ST) ||
       (await db.deposit.findFirst({ where: { id, uId, address: 'XTR', amt: total_amount, hash: null } }))
     )
   await ctx.answerPreCheckoutQuery(valid, { error_message: valid ? undefined : 'Заказ недоступен' })
@@ -39,7 +39,7 @@ export const hPay = (uId: string, id: string, total_amount: number, charge: stri
     const dep = await t.deposit.findFirst({ where: { id, uId, address: 'XTR' } })
     if (w?.charge === charge || dep?.hash === charge) return true
     if (currency !== 'XTR') return false
-    if (w?.status === 'PENDING' && total_amount === WD_ST)
+    if (w?.status === 'PENDING' && !w.free && total_amount === WD_ST)
       await t.withdrawal.update({ where: { id }, data: { charge, status: 'PAID' } })
     else if (dep && !dep.hash && dep.amt === BigInt(total_amount))
       await t.deposit.update({ where: { id }, data: { hash: charge } })
@@ -60,11 +60,27 @@ bot.on('message:successful_payment', async ctx => {
   if (!valid) await bot.api.refundStarPayment(ctx.from.id, charge)
   await live()
 })
+export const claimWd = async (id: string) => {
+  const r = await db.withdrawal.updateMany({
+    where: { id, status: 'QUEUED', OR: [{ free: true, charge: null }, { free: false, charge: { not: null } }] },
+    data: { status: 'SENDING' }
+  })
+  return r.count === 1
+}
+export const failFree = (id: string) =>
+  db.$transaction(async t => {
+    await lock(t, id)
+    const w = await t.withdrawal.findUniqueOrThrow({ where: { id } })
+    if (!w.free || w.charge || w.status !== 'QUEUED') return false
+    await t.withdrawal.update({ where: { id, status: 'QUEUED' }, data: { status: 'FAILED' } })
+    await t.nft.update({ where: { id: w.nId, status: 'PENDING', ownerId: w.uId }, data: { status: 'HELD' } })
+    return true
+  })
 export const finishRefund = async (id: string) =>
   db.$transaction(async t => {
     await lock(t, id)
     const w = await t.withdrawal.findUniqueOrThrow({ where: { id } })
-    if (w.status !== 'REFUNDING') return
+    if (w.status !== 'REFUNDING' || w.free || !w.charge) return
     await post(t, id, 'XTR', '$delivery', '$stars', BigInt(WD_ST))
     await t.withdrawal.update({ where: { id }, data: { status: 'REFUNDED' } })
     await t.nft.update({ where: { id: w.nId, status: 'PENDING', ownerId: w.uId }, data: { status: 'HELD' } })
@@ -81,7 +97,7 @@ const refund = async (id: string, charge: string, uId: string) => {
 }
 export const dispatch = async () => {
   for (const w of await db.withdrawal.findMany({ where: { status: 'REFUNDING' } }))
-    if (w.charge) await run(refund(w.id, w.charge, w.uId))
+    if (!w.free && w.charge) await run(refund(w.id, w.charge, w.uId))
 
   await db.withdrawal.updateMany({ where: { status: 'PAID' }, data: { status: 'QUEUED' } })
   for (const w of await db.withdrawal.findMany({ where: { status: 'QUEUED' } }))

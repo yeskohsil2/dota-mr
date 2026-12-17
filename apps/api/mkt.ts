@@ -61,7 +61,9 @@ export const act = async (uId: string, d: Cmd) => {
         await t.nft.update({ where: { id: nId }, data: { status: op === 'sell' ? 'LISTED' : 'PENDING' } })
         if (op === 'wd') {
           ok(ids.length === 1)
-          await t.withdrawal.create({ data: { id: key, uId, nId } })
+          const free = cfg.FREE_WITHDRAW
+          ok((d.freeWd ?? false) === free, 'Стоимость вывода изменилась. Обновите приложение')
+          await t.withdrawal.create({ data: { id: key, uId, nId, free, status: free ? 'QUEUED' : 'PENDING' } })
         } else {
           ok(pr > 0n)
           const ls = await t.listing.create({ data: { ownerId: uId, nId, cId: it.cId, pr, cur } })

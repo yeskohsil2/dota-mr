@@ -30,7 +30,7 @@ def read(path):
         m = LINE.fullmatch(line)
         if not m or m[1] in d:
             raise SystemExit(f'Проверьте строку {i} в {path.name}')
-        v = re.split(r'\s+#', m[2], 1)[0].strip()
+        v = re.split(r'\s+#', m[2], maxsplit=1)[0].strip()
         if len(v) >= 2 and v[0] == v[-1] and v[0] in "'\"":
             v = v[1:-1]
         d[m[1]] = v
@@ -81,7 +81,7 @@ def init():
 
 
 def check(d):
-    bad = {k for k in read(SAMPLE) if k != 'TRUST_PROXY' and not d.get(k)}
+    bad = {k for k in read(SAMPLE) if k not in ('TRUST_PROXY','FREE_WITHDRAW') and not d.get(k)}
     def match(k, pattern):
         if not re.fullmatch(pattern, d.get(k, '')):
             bad.add(k)
@@ -89,6 +89,8 @@ def check(d):
         match(k, USER)
     for k in ('API_ID', 'ADM', 'XTR_RATE'):
         match(k, r'[1-9][0-9]*')
+    if 'FREE_WITHDRAW' in d:
+        match('FREE_WITHDRAW', '[01]')
     match('TRANSFER_CAP', r'[0-9]+')
     match('REGISTER_WEBHOOK', '[01]')
     match('BOT_TOKEN', r'[0-9]+:[A-Za-z0-9_-]{20,}')

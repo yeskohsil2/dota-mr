@@ -1,5 +1,5 @@
 import { z } from 'zod'
-export const DOC_REV = '1.0',
+export const DOC_REV = '1.1',
   READ_MS = 15000
 export const WD_ST = 25,
   cur = z.enum(['TON', 'XTR']),
@@ -27,6 +27,7 @@ export const cmd = z
     ]),
     ids: z.array(id).min(1).max(30),
     cur: cur.default('TON'),
+    freeWd: z.boolean().optional(),
     amt: amt.optional(),
     bp: z.number().int().min(0).max(2000).optional(),
     hash: z
@@ -67,6 +68,7 @@ export type Snap = {
   fav: string[]
   bal: Record<string, string>
   bp: number
+  freeWd: boolean
   rate: number
   usd: number
   address?: string
@@ -74,7 +76,7 @@ export type Snap = {
   bot: string
   vault: string
   support: string
-  wd: { id: string; nId: string; status: string; at: string }[]
+  wd: { free: boolean; id: string; nId: string; status: string; at: string }[]
   ops: { id: string; op: string; body: Cmd; at: string }[]
   off: { lId: string; uId: string; pr: string }[]
   dep: { id: string; amt: string; hash?: string; at: string }[]

@@ -18,6 +18,10 @@ export const cfg = z
     ADM: s.regex(/^\d+$/),
     TON_ADDRESS: s,
     TON_KEY: s,
+    FREE_WITHDRAW: z
+      .enum(['0', '1'])
+      .default('0')
+      .transform(v => v === '1'),
     XTR_RATE: n.int(),
     USD_RATE: n
   })

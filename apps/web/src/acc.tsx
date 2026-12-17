@@ -2,7 +2,7 @@ import { useMemo, useState, useEffect } from 'react'
 import { useTonConnectUI, useTonWallet } from '@tonconnect/ui-react'
 import { useQuery } from '@tanstack/react-query'
 import { Wallet, Copy, Check, Star, ArrowDownToLine, ChevronRight, ExternalLink, Box } from 'lucide-react'
-import { unit, minor, split, type Cmd } from '@/idx'
+import { WD_ST, unit, minor, split, type Cmd } from '@/idx'
 import { api, set, useMS, demo, act, err, refresh, fmt, tr, open, nav, name, row, val, type Props } from './data'
 import { Avatar, Money, Glass, BSheet, Empty, Chart, Swipe } from './ui'
 import { NCard } from './mkt'
@@ -303,13 +303,11 @@ export const Inventory = ({ p, sell = false }: { p: Props; sell?: boolean }) => 
     const prices = new Map<string, { at: number; v: number; mine: boolean }[]>()
     for (const it of all) prices.set(it.id, [])
     for (const h of s.hist)
-      prices
-        .get(h.nId)
-        ?.push({
-          at: Date.parse(h.at),
-          v: Number(h.pr) / unit(h.cur) / (h.cur === 'XTR' ? s.rate : 1),
-          mine: h.buyer === s.u.id
-        })
+      prices.get(h.nId)?.push({
+        at: Date.parse(h.at),
+        v: Number(h.pr) / unit(h.cur) / (h.cur === 'XTR' ? s.rate : 1),
+        mine: h.buyer === s.u.id
+      })
     let cost = 0
     for (const it of all) {
       const ls = prices.get(it.id)!.sort((a, b) => b.at - a.at)
@@ -460,7 +458,14 @@ export const Inventory = ({ p, sell = false }: { p: Props; sell?: boolean }) => 
                         <button className="row" onClick={() => open('wd', it.id)}>
                           {it.status === 'HELD' ? (
                             <>
-                              Вывести · 25 <Star size={15} />
+                              Вывести{' '}
+                              {s.freeWd ? (
+                                'бесплатно'
+                              ) : (
+                                <>
+                                  · {WD_ST} <Star size={15} />
+                                </>
+                              )}
                             </>
                           ) : (
                             'Статус вывода'
@@ -526,7 +531,7 @@ export const Activity = ({ p }: { p: Props }) => {
               a.id === v.body.ids[0] || a.ls?.id === v.body.ids[0] || a.id === s.hist.find(h => h.id === v.body.ids[0])?.nId
           )
         const pending = (dep && !dep.hash) || (wd && wd.status !== 'WITHDRAWN'),
-          bad = wd && ['REFUNDED', 'REVIEW', 'EXPIRED'].includes(wd.status)
+          bad = wd && ['REFUNDED', 'REVIEW', 'EXPIRED', 'FAILED'].includes(wd.status)
         return (
           <div key={v.id}>
             {(!i || date(rows[i - 1].at) !== date(v.at)) && <small>{date(v.at)}</small>}

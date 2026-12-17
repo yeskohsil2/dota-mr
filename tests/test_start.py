@@ -92,7 +92,13 @@ TelegramClient.prototype.getMe=async()=>({username:'TestVault'})
                 get_ss.main()
             self.assertEqual(self.env.read_bytes(),before)
         start.save({'VAULT':'TestVault','WEB_URL':'https://market.example.org','BOT_NAME':'MarketBot','BOT_TOKEN':'123:'+'x'*35,'ADM':'123','SUPPORT':'Support','TON_ADDRESS':'0:'+'1'*64,'TON_KEY':'test'},start.read(self.env))
-        start.check(start.read(self.env))
+        d = start.read(self.env)
+        self.assertEqual(d.pop('FREE_WITHDRAW'), '0')
+        start.check(d)
+        for flag in ('0', '1'):
+            start.check({**d,'FREE_WITHDRAW':flag})
+        with self.assertRaisesRegex(SystemExit,'FREE_WITHDRAW'):
+            start.check({**d,'FREE_WITHDRAW':'true'})
         if shutil.which('docker'):
             start.compose('config','--quiet')
 

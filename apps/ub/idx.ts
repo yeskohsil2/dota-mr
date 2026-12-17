@@ -5,7 +5,7 @@ import { Worker } from 'bullmq'
 import { z } from 'zod'
 import { db, rd, connection, run, live, ok } from '../api/db'
 import { cfg } from '../api/cfg'
-import { notify } from '../bot/idx'
+import { notify, failFree, claimWd } from '../bot/idx'
 const env = z
   .object({
     SESSION_STRING: z.string().min(10),
@@ -81,7 +81,7 @@ const start = async () => {
     async job => {
       const { id } = job.data,
         w = await db.withdrawal.findUniqueOrThrow({ where: { id } })
-      if (w.status !== 'QUEUED' || !w.charge) return
+      if (w.status !== 'QUEUED' || (w.free ? !!w.charge : !w.charge)) return
       const it = await db.nft.findUniqueOrThrow({ where: { id: w.nId, ownerId: w.uId, status: 'PENDING' } })
       ok(it.msg)
       let sending = false
@@ -102,7 +102,7 @@ const start = async () => {
               form.invoice.currency === 'XTR' &&
               form.invoice.prices.reduce((a, v) => a + Number(v.amount), 0) === cost
           )
-        await db.withdrawal.update({ where: { id, status: 'QUEUED' }, data: { status: 'SENDING' } })
+        if (!(await claimWd(id))) return
         sending = true
         await live()
         if (form) {
@@ -110,22 +110,24 @@ const start = async () => {
           ok(paid instanceof Api.payments.PaymentResult)
         } else await cl.invoke(new Api.payments.TransferStarGift({ stargift, toId }))
         await db.$transaction([
-          db.nft.update({ where: { id: it.id }, data: { status: 'WITHDRAWN' } }),
-          db.withdrawal.update({ where: { id }, data: { status: 'WITHDRAWN' } })
+          db.nft.update({ where: { id: it.id, ownerId: w.uId, status: 'PENDING' }, data: { status: 'WITHDRAWN' } }),
+          db.withdrawal.update({ where: { id, status: 'SENDING' }, data: { status: 'WITHDRAWN' } })
         ])
-        await notify(w.uId, 'Подарок отправлен ' + it.id)
+        await run(notify(w.uId, 'Подарок отправлен ' + it.id))
       } catch (e) {
         if (sending && !(e instanceof Error && 'errorMessage' in e)) {
-          await db.withdrawal.update({ where: { id }, data: { status: 'REVIEW' } })
+          await db.withdrawal.update({ where: { id, status: 'SENDING' }, data: { status: 'REVIEW' } })
           await notify(cfg.ADM, 'Сверьте перевод ' + id)
           return
         }
-        await db.withdrawal.update({ where: { id }, data: { status: 'QUEUED' } })
+        if (sending) await db.withdrawal.update({ where: { id, status: 'SENDING' }, data: { status: 'QUEUED' } })
         if (job.attemptsMade < 5) {
           if (e instanceof Error && 'seconds' in e) await new Promise(r => setTimeout(r, 1000 * (Number(e.seconds) + 1)))
           throw new Error('Transfer rejected')
         }
-        await db.withdrawal.update({ where: { id }, data: { status: 'REFUNDING' } })
+        if (w.free) {
+          if (await failFree(id)) await notify(w.uId, 'Не удалось отправить подарок. Он снова в инвентаре')
+        } else await db.withdrawal.update({ where: { id, status: 'QUEUED' }, data: { status: 'REFUNDING' } })
         await notify(cfg.ADM, 'Сбой перевода ' + id)
       } finally {
         await live()

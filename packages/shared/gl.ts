@@ -49,6 +49,8 @@ export const gl = {
   init: 'initialization',
   vInit: 'validateInitData',
   hPay: 'handlePayment',
+  claimWd: 'claimWithdrawal',
+  freeWd: 'freeWithdrawal',
   WD_ST: 'withdrawStars',
   NBar: 'navigationBar',
   BSheet: 'bottomSheet',
