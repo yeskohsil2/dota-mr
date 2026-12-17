@@ -3,11 +3,11 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { ChevronRight, Star, Check, Heart } from 'lucide-react'
 import { minor, split, unit, type It } from '@/idx'
-import { open, useMS, set, act, hpt, demo, name, diff, fmt, val, type Props, nav } from './data'
+import { stamp, source } from './quotes'
+import { open, set, act, hpt, demo, name, diff, fmt, val, type Props, nav } from './data'
 import { BSheet, Money, Chart, Swipe } from './ui'
-export const Detail = ({ it, p }: { it: It; p: Props }) => {
-  const { sheet } = useMS(),
-    { s } = p,
+export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) => {
+  const { s } = p,
     l = it.ls,
     cur = l?.cur ?? 'TON',
     amt = l?.pr ?? '0',
@@ -16,9 +16,17 @@ export const Detail = ({ it, p }: { it: It; p: Props }) => {
     pct = diff(it, p)
   const [bid, edit] = useState(''),
     [range, choose] = useState(1),
+    [local, setLocal] = useState(false),
     [tab, pick] = useState(0)
   const hist = s.hist.filter(v => v.nId === it.id).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
     off = s.off.filter(v => v.lId === l?.id)
+  const market = p.st.find(v => v.cId === it.cId)?.market ?? []
+  const external = !!market.length && !local
+  const points = external
+    ? market
+    : hist.map(v => ({ at: Date.parse(v.at), v: Number(v.pr) / unit(v.cur) / (v.cur === 'XTR' ? s.rate : 1) })).reverse()
+  const last = points.at(-1)
+  const visible = points.filter(v => v.at >= (last?.at ?? 0) - [1, 7, 30, Infinity][range] * 86400000)
   const pr = BigInt(amt),
     bp = l?.bp ?? s.bp,
     bal = BigInt(s.bal[cur]),
@@ -186,7 +194,7 @@ export const Detail = ({ it, p }: { it: It; p: Props }) => {
             )}
           </div>
           <small>
-            ≈ ${fmt(n * s.usd)} · {fmt(n * s.rate, 0)} Stars · {fmt(n)} TON
+            {demo ? 'Демо · ' : ''}≈ ${fmt(n * s.usd)} · {fmt(n * s.rate, 0)} Stars · {fmt(n)} TON
           </small>
         </div>
       )}
@@ -207,8 +215,34 @@ export const Detail = ({ it, p }: { it: It; p: Props }) => {
       </div>
       {sheet === 'detail' && (
         <>
-          <div className="row between">
-            <h3>Цена, TON</h3>
+          <div className="quote-panel">
+            {market.length > 0 && (
+              <div className="row seg">
+                <button className={external ? 'chosen' : ''} onClick={() => setLocal(false)}>
+                  Флор коллекции
+                </button>
+                <button className={!external ? 'chosen' : ''} onClick={() => setLocal(true)}>
+                  Сделки NFT
+                </button>
+              </div>
+            )}
+            <div className="row between quote-head">
+              <h3>{last ? fmt(last.v, 5) + ' TON' : 'Нет сделок'}</h3>
+              {last && <small>{stamp(last.at)}</small>}
+            </div>
+            <small>
+              {external
+                ? name(it.cId) + ' · ' + (p.offline ? 'сохранённые цены' : 'рынок')
+                : demo
+                  ? 'Демо · история сделок NFT'
+                  : 'Сделки этого NFT'}
+            </small>
+            <Chart
+              key={String(external) + range}
+              line={visible.map(x => x.v)}
+              times={visible.map(x => x.at)}
+              market={external}
+            />
             <div className="row seg">
               {['1D', '7D', '30D', 'ALL'].map((a, i) => (
                 <button key={a} className={range === i ? 'chosen' : ''} onClick={() => choose(i)}>
@@ -216,13 +250,19 @@ export const Detail = ({ it, p }: { it: It; p: Props }) => {
                 </button>
               ))}
             </div>
+            <small className="hint">
+              {visible.length > 0 && 'Удерживайте график и ведите пальцем'}
+              {external && (
+                <>
+                  {' '}
+                  ·{' '}
+                  <a href={source} target="_blank" rel="noreferrer">
+                    Источник
+                  </a>
+                </>
+              )}
+            </small>
           </div>
-          <Chart
-            line={hist
-              .filter(v => Date.parse(v.at) >= Date.now() - [1, 7, 30, Infinity][range] * 86400000)
-              .map(v => Number(v.pr) / unit(v.cur) / (v.cur === 'XTR' ? s.rate : 1))
-              .reverse()}
-          />
           <div className="row seg scroll">
             {['Предложения', 'Сделки', 'Владельцы'].map((a, i) => (
               <button

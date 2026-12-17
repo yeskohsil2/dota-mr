@@ -1,3 +1,4 @@
+import { useQuotes, stamp } from './quotes'
 import { Snow } from './snow'
 import { Gate, Law } from './legal'
 import { useBoot } from './boot'
@@ -7,7 +8,7 @@ import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { TonConnectUIProvider } from '@tonconnect/ui-react'
 import { Toaster } from '@yusufceng1z/ding-react'
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion'
-import { ChevronUp, ChevronDown, Plus, RotateCw, ChevronRight } from 'lucide-react'
+import { Plus, RotateCw, ChevronRight } from 'lucide-react'
 import { useMS, q, tg, demo, refresh, snap, stats, open, name, fmt, hpt, nav, tr, type St } from './data'
 import { Money, BSheet } from './ui'
 import { WalletBtn, Acc, Funds, Inventory, Activity, useProof } from './acc'
@@ -22,17 +23,17 @@ const Ticker = ({ st }: { st: St }) => (
     <div>
       {[0, 1].map(i => (
         <div key={i} className="tape">
-          {st.slice(0, 12).map(v => (
-            <span className="row" key={v.cId}>
-              <img src={v.img} />
-              {name(v.cId)}
-              <b>{fmt(v.fl)}</b>
-              <span className={v.pct >= 0 ? 'up' : 'down'}>
-                {v.pct >= 0 ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                {fmt(Math.abs(v.pct), 1)}%
+          {st
+            .filter(v => v.market.length)
+            .slice(0, 12)
+            .map(v => (
+              <span className="row" key={v.cId}>
+                <img src={v.img} />
+                {name(v.cId)}
+                <b>{fmt(v.market.at(-1)!.v)} TON</b>
+                <small>{stamp(v.market.at(-1)!.at)}</small>
               </span>
-            </span>
-          ))}
+            ))}
         </div>
       ))}
     </div>
@@ -53,7 +54,8 @@ const App = () => {
     error,
     isFetching
   } = useQuery({ queryKey: ['snap'], queryFn: snap, refetchInterval: demo ? false : 15000 })
-  const st = useMemo(() => (s ? stats(s) : []), [s])
+  const { rows, usd, offline } = useQuotes()
+  const st = useMemo(() => (s ? stats(s, rows) : []), [s, rows])
   useBoot(!!s, !!error)
   useProof()
   useEffect(() => {
@@ -108,7 +110,7 @@ const App = () => {
         )}
       </section>
     )
-  const p = { s, st },
+  const p = { s: usd ? { ...s, usd } : s, st, offline },
     it = s.items.find(v => v.id === id)
   return (
     <div
@@ -243,50 +245,54 @@ const App = () => {
           0
         ]}
       />
-      {it && ['detail', 'buy', 'offer', 'wd', 'peek', 'reprice'].includes(sheet) && <Detail key={sheet} it={it} p={p} />}
-      {['dep', 'cash', 'wallet'].includes(sheet) && <Funds p={p} />}
-      {sheet === 'wd' && !it && s.wd.some(v => v.nId === id && v.status === 'WITHDRAWN') && (
-        <BSheet title="Готово">
-          <progress max={4} value={4} />
-          <p>Подарок отправлен в Telegram.</p>
-        </BSheet>
-      )}
-      {(sheet === 'terms' || sheet === 'privacy') && <Law privacy={sheet === 'privacy'} />}
-      {sheet === 'more' && (
-        <BSheet title={tr('Другое', 'More')}>
-          <div className="actions">
-            <button className="line" onClick={() => nav(2)}>
-              <span className="row">
-                <i className="repo shop" aria-hidden />
-                {tr('Продать', 'Sell')}
-              </span>
-              <ChevronRight />
-            </button>
-            <button className="line" onClick={() => nav(3)}>
-              <span className="row">
-                <i className="repo activity" aria-hidden />
-                {tr('Активность', 'Activity')}
-              </span>
-              <ChevronRight />
-            </button>
-          </div>
-        </BSheet>
-      )}
-      {sheet === 'receive' && (
-        <BSheet title="Внести NFT">
-          {demo ? (
-            <p>Для передачи подарка откройте маркет в Telegram.</p>
-          ) : (
-            <>
-              <p>Передайте коллекционный подарок со своего аккаунта на @{s.vault}. Проверьте имя получателя в Telegram.</p>
-              <a className="btn" href={'https://t.me/' + s.vault}>
-                Открыть аккаунт
-              </a>
-            </>
-          )}
-        </BSheet>
-      )}
-      {sheet === 'adm' && s.adm && <Adm p={p} />}
+      <AnimatePresence mode="wait">
+        {it && ['detail', 'buy', 'offer', 'wd', 'peek', 'reprice'].includes(sheet) && (
+          <Detail sheet={sheet} key={sheet} it={it} p={p} />
+        )}
+        {['dep', 'cash', 'wallet'].includes(sheet) && <Funds sheet={sheet} key={sheet} p={p} />}
+        {sheet === 'wd' && !it && s.wd.some(v => v.nId === id && v.status === 'WITHDRAWN') && (
+          <BSheet key={sheet} title="Готово">
+            <progress max={4} value={4} />
+            <p>Подарок отправлен в Telegram.</p>
+          </BSheet>
+        )}
+        {(sheet === 'terms' || sheet === 'privacy') && <Law key={sheet} privacy={sheet === 'privacy'} />}
+        {sheet === 'more' && (
+          <BSheet key={sheet} title={tr('Другое', 'More')}>
+            <div className="actions">
+              <button className="line" onClick={() => nav(2)}>
+                <span className="row">
+                  <i className="repo shop" aria-hidden />
+                  {tr('Продать', 'Sell')}
+                </span>
+                <ChevronRight />
+              </button>
+              <button className="line" onClick={() => nav(3)}>
+                <span className="row">
+                  <i className="repo activity" aria-hidden />
+                  {tr('Активность', 'Activity')}
+                </span>
+                <ChevronRight />
+              </button>
+            </div>
+          </BSheet>
+        )}
+        {sheet === 'receive' && (
+          <BSheet key={sheet} title="Внести NFT">
+            {demo ? (
+              <p>Для передачи подарка откройте маркет в Telegram.</p>
+            ) : (
+              <>
+                <p>Передайте коллекционный подарок со своего аккаунта на @{s.vault}. Проверьте имя получателя в Telegram.</p>
+                <a className="btn" href={'https://t.me/' + s.vault}>
+                  Открыть аккаунт
+                </a>
+              </>
+            )}
+          </BSheet>
+        )}
+        {sheet === 'adm' && s.adm && <Adm key={sheet} p={p} />}
+      </AnimatePresence>
     </div>
   )
 }

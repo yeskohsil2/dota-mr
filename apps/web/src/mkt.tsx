@@ -1,6 +1,7 @@
+import { stamp } from './quotes'
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { motion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import {
   BookOpen,
   Heart,
@@ -25,6 +26,7 @@ export const NCard = ({ it, p, list = false, action }: { it: It; p: Props; list?
   const { s } = p,
     l = it.ls,
     fav = s.fav.includes(it.id),
+    market = p.st.find(v => v.cId === it.cId)?.market.at(-1),
     pct = diff(it, p),
     tm = useRef(0),
     prev = useRef(l?.pr)
@@ -93,6 +95,11 @@ export const NCard = ({ it, p, list = false, action }: { it: It; p: Props; list?
         <small>
           {it.attr[0]?.[0]} · {it.attr[0]?.[1]}
         </small>
+        {!action && (
+          <small className="reference" title={market ? stamp(market.at) : undefined}>
+            {market ? (p.offline ? 'Архив' : 'Флор рынка') + ' · ' + fmt(market.v, 4) + ' TON' : 'Нет котировки'}
+          </small>
+        )}
       </button>
       {action ??
         (l && (
@@ -226,11 +233,12 @@ const filter = (ls: It[], f: typeof defaults, p: Props) =>
       (!f.max || val(it, p.s) <= Number(f.max))
   )
 const Analytics = ({ p }: { p: Props }) => {
-  const [k, sort] = useState<keyof St[number]>('vol'),
+  const [k, sort] = useState<keyof St[number] | 'marketPrice'>('marketPrice'),
     [asc, flip] = useState(false),
     [usd, toggle] = useState(false),
     [dir, pick] = useState(0)
   const rows = p.st
+    .map(it => ({ ...it, marketPrice: it.market.at(-1)?.v ?? 0 }))
     .filter(it => !dir || it.pct * dir > 0)
     .sort(
       (a, b) =>
@@ -252,11 +260,12 @@ const Analytics = ({ p }: { p: Props }) => {
           {usd ? 'USD' : 'TON'}
         </button>
       </div>
+      <small className="source-note">Рынок · внешний флор{p.offline ? ' из кэша' : ''}. DM · данные площадки.</small>
       <div className="table">
         <table>
           <thead>
             <tr>
-              {(['cId', 'fl', 'pct', 'vol', 'n', 'line'] as const).map((a, i) => (
+              {(['cId', 'marketPrice', 'fl', 'pct', 'vol', 'n', 'line'] as const).map((a, i) => (
                 <th key={a}>
                   <button
                     onClick={() => {
@@ -264,7 +273,8 @@ const Analytics = ({ p }: { p: Props }) => {
                       flip(k === a ? !asc : false)
                     }}
                   >
-                    {['Коллекция', 'Флор', '24ч', 'Объём', 'Лоты', 'График'][i]} {k === a ? (asc ? '↑' : '↓') : ''}
+                    {['Коллекция', 'Рынок', 'Флор DM', '24ч DM', 'Объём DM', 'Лоты', 'График, TON'][i]}{' '}
+                    {k === a ? (asc ? '↑' : '↓') : ''}
                   </button>
                 </th>
               ))}
@@ -279,12 +289,17 @@ const Analytics = ({ p }: { p: Props }) => {
                     {name(it.cId)}
                   </span>
                 </td>
+                <td>{it.marketPrice ? price(it.marketPrice) : '—'}</td>
                 <td>{price(it.fl)}</td>
                 <td className={it.pct >= 0 ? 'up' : 'down'}>{fmt(it.pct)}%</td>
                 <td>{price(it.vol)}</td>
                 <td>{it.n}</td>
                 <td>
-                  <Chart mini line={it.line} />
+                  {it.market.length ? (
+                    <Chart mini market line={it.market.map(v => v.v)} times={it.market.map(v => v.at)} />
+                  ) : (
+                    <Chart mini line={it.line} times={it.times} />
+                  )}
                 </td>
               </tr>
             ))}
@@ -331,7 +346,7 @@ export const Mkt = ({ p, el }: { p: Props; el: HTMLElement | null }) => {
     return () => ro.disconnect()
   }, [an])
   const n = list ? 1 : w >= 1080 ? 5 : w >= 830 ? 4 : w >= 570 ? 3 : 2
-  const size = list ? 98 : (w - (n - 1) * 10) / n + (w < 570 ? 115 : 130)
+  const size = list ? 98 : (w - (n - 1) * 10) / n + (w < 570 ? 133 : 150)
   const virtual = useVirtualizer({
     count: Math.ceil(sorted.length / n),
     getScrollElement: () => el,
@@ -365,17 +380,19 @@ export const Mkt = ({ p, el }: { p: Props; el: HTMLElement | null }) => {
           </button>
         </div>
       </div>
-      {sheet === 'catalog' && (
-        <Catalog
-          p={p}
-          show={id => {
-            clear()
-            set({ col: id })
-            open()
-            el?.scrollTo(0, 0)
-          }}
-        />
-      )}
+      <AnimatePresence>
+        {sheet === 'catalog' && (
+          <Catalog
+            p={p}
+            show={id => {
+              clear()
+              set({ col: id })
+              open()
+              el?.scrollTo(0, 0)
+            }}
+          />
+        )}
+      </AnimatePresence>
       {an ? (
         <Analytics p={p} />
       ) : (
@@ -468,7 +485,7 @@ export const Mkt = ({ p, el }: { p: Props; el: HTMLElement | null }) => {
               </div>
             ))}
           </div>
-          {sheet === 'filters' && <Filter f={f} apply={apply} p={p} ls={ls} />}
+          <AnimatePresence>{sheet === 'filters' && <Filter f={f} apply={apply} p={p} ls={ls} />}</AnimatePresence>
         </>
       )}
     </>

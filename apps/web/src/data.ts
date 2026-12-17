@@ -1,3 +1,4 @@
+import { series, type Quote } from './quotes'
 import tg from '@twa-dev/sdk'
 import { create } from 'zustand'
 import { QueryClient } from '@tanstack/react-query'
@@ -120,7 +121,7 @@ export const name = (s: string) => s.replace(/([a-z])([A-Z])/g, '$1 $2')
 export const fmt = (v: number, d = 2) => v.toLocaleString('en-US', { maximumFractionDigits: d, useGrouping: false })
 export const val = (it: It, s: Snap) =>
   Number(it.ls?.pr ?? 0) / unit(it.ls?.cur ?? 'TON') / (it.ls?.cur === 'XTR' ? s.rate : 1)
-export const stats = (s: Snap) =>
+export const stats = (s: Snap, rows: Quote[] = []) =>
   [...new Set(s.items.map(it => it.cId))].map(cId => {
     const items = s.items.filter(it => it.cId === cId),
       ls = items.filter(it => it.ls?.status === 'LISTED'),
@@ -132,6 +133,8 @@ export const stats = (s: Snap) =>
     return {
       cId,
       fl,
+      market: series(rows, cId),
+      times: hist.map(v => Date.parse(v.at)),
       img: items[0].img,
       n: ls.length,
       pct: old && day.length ? (cost(day.at(-1)!) / cost(old) - 1) * 100 : 0,
@@ -140,7 +143,7 @@ export const stats = (s: Snap) =>
     }
   })
 export type St = ReturnType<typeof stats>
-export type Props = { s: Snap; st: St }
+export type Props = { s: Snap; st: St; offline?: boolean }
 export const diff = (it: It, { s, st }: Props) => {
   const comp = s.items.filter(v => v.cId === it.cId && v.id !== it.id && v.ls?.status === 'LISTED').map(v => val(v, s))
   const fl = comp.length ? Math.min(...comp) : st.find(v => v.cId === it.cId)?.fl

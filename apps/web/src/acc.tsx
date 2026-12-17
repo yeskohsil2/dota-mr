@@ -41,9 +41,8 @@ export const WalletBtn = ({ p }: { p: Props }) => {
 }
 const payload = (id: string) =>
   btoa(String.fromCharCode(181, 238, 156, 114, 1, 1, 1, 1, 0, id.length + 6, 0, 0, (id.length + 4) * 2, 0, 0, 0, 0) + id)
-export const Funds = ({ p }: { p: Props }) => {
+export const Funds = ({ p, sheet }: { p: Props; sheet: string }) => {
   const { s } = p,
-    { sheet } = useMS(),
     [ui] = useTonConnectUI(),
     w = useTonWallet(),
     [a, edit] = useState(''),
@@ -325,7 +324,7 @@ export const Inventory = ({ p, sell = false }: { p: Props; sell?: boolean }) => 
             <small>Оценка портфеля</small>
             <div className="row between big">
               <Money amt={Math.round(total * 1e9)} />
-              <Chart mini line={history} />
+              <Chart mini line={history} times={history.map((_, i) => Date.now() - (23 - i) * 3600000)} />
             </div>
             <small>
               P&amp;L за 24 ч · {fmt(total - history[0])} TON　 Всего · {fmt(total - cost)} TON

@@ -1,5 +1,6 @@
+import { stamp } from './quotes'
 import { useState, useRef, useEffect, type ReactNode } from 'react'
-import { motion, useReducedMotion, useDragControls } from 'framer-motion'
+import { motion, useReducedMotion, useDragControls, useIsPresent } from 'framer-motion'
 import { LockKeyhole, ArrowRight, Box, X, Star } from 'lucide-react'
 import { unit, type Snap } from '@/idx'
 import { open, hpt, fmt, tr } from './data'
@@ -47,6 +48,7 @@ export const Empty = ({ title, action, cb }: { title: string; action: string; cb
   </div>
 )
 export const BSheet = ({ children, full = false, title }: { children: ReactNode; full?: boolean; title: string }) => {
+  const present = useIsPresent()
   const ref = useRef<HTMLDivElement>(null),
     controls = useDragControls(),
     reduce = useReducedMotion()
@@ -77,6 +79,8 @@ export const BSheet = ({ children, full = false, title }: { children: ReactNode;
   return (
     <motion.div
       className="veil"
+      style={{ pointerEvents: present ? 'auto' : 'none' }}
+      exit={{ opacity: 0, transition: { duration: reduce ? 0.1 : 0.23, ease: 'easeIn' } }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.16 }}
@@ -93,6 +97,7 @@ export const BSheet = ({ children, full = false, title }: { children: ReactNode;
         className={'sheet glass l2 ' + (full ? 'full' : '')}
         initial={{ y: reduce ? 0 : '36%' }}
         animate={{ y: 0 }}
+        exit={{ y: reduce ? 0 : '102%', transition: { duration: reduce ? 0.1 : 0.235, ease: [0.42, 0, 0.85, 0.65] } }}
         transition={{ type: 'spring', stiffness: 380, damping: 34 }}
         drag="y"
         dragListener={false}
@@ -165,50 +170,127 @@ export const Swipe = ({
     </div>
   )
 }
-export const Chart = ({ line, mini = false }: { line: number[]; mini?: boolean }) => {
+export const Chart = ({
+  line,
+  times,
+  mini = false,
+  market = false
+}: {
+  line: number[]
+  times?: number[]
+  mini?: boolean
+  market?: boolean
+}) => {
   const [idx, pick] = useState(-1),
-    reduce = useReducedMotion()
+    reduce = useReducedMotion(),
+    timer = useRef(0),
+    pressed = useRef(false),
+    x = useRef(0)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  if (!line.length) return <small>Нет данных за этот период</small>
   const lo = Math.min(...line),
-    span = Math.max(...line) - lo || 1,
-    color = mini ? (line.at(-1)! >= line[0] ? 'var(--up)' : 'var(--down)') : 'var(--accent)'
-  const pts = line.map((v, i) => [(i * 320) / (line.length - 1), 95 - ((v - lo) * 85) / span])
-  if (line.length < 2) return <small>Нет данных</small>
+    hi = Math.max(...line)
+  const color = mini ? (line.at(-1)! >= line[0] ? 'var(--up)' : 'var(--down)') : 'var(--accent)'
+  const gap = (i: number) => market && times && i > 0 && times[i] - times[i - 1] > 86400000
+  const pts = line.map((v, i) => [
+    line.length === 1 ? 160 : (i * 320) / (line.length - 1),
+    hi === lo ? 50 : 90 - ((v - lo) * 80) / (hi - lo)
+  ])
+  const path = pts.map(([a, b], i) => (!i || gap(i) ? 'M' : 'L') + a + ' ' + b).join(' ')
+  const select = (el: HTMLDivElement, at: number) => {
+    const b = el.getBoundingClientRect()
+    pick(Math.max(0, Math.min(line.length - 1, Math.round(((at - b.left) / b.width) * (line.length - 1)))))
+  }
+  const reset = () => {
+    clearTimeout(timer.current)
+    pressed.current = false
+    pick(-1)
+  }
+  const i = idx >= line.length ? -1 : idx
+  const at = times?.[i]
   return (
     <div
       className={mini ? 'mini chart' : 'chart'}
-      onPointerLeave={() => pick(-1)}
-      onPointerMove={e => {
-        const b = e.currentTarget.getBoundingClientRect()
-        pick(Math.round(((e.clientX - b.left) / b.width) * (line.length - 1)))
+      role="slider"
+      aria-label="Цена в TON"
+      aria-valuemin={1}
+      aria-valuemax={line.length}
+      aria-valuenow={i < 0 ? line.length : i + 1}
+      aria-valuetext={fmt(line.at(i)!, 5) + ' TON' + (at ? ' · ' + stamp(at) : '')}
+      tabIndex={0}
+      onKeyDown={e => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          e.preventDefault()
+          pick(Math.min(line.length - 1, Math.max(0, (i < 0 ? line.length - 1 : i) + (e.key === 'ArrowRight' ? 1 : -1))))
+        }
       }}
+      onBlur={reset}
+      onContextMenu={e => e.preventDefault()}
+      onPointerDown={e => {
+        if (!e.isPrimary || e.button !== 0) return
+        const el = e.currentTarget
+        el.setPointerCapture(e.pointerId)
+        clearTimeout(timer.current)
+        x.current = e.clientX
+        timer.current = window.setTimeout(() => {
+          pressed.current = true
+          select(el, x.current)
+          hpt('select')
+        }, 160)
+      }}
+      onPointerMove={e => {
+        if (!e.isPrimary) return
+        x.current = e.clientX
+        if (pressed.current || (e.pointerType === 'mouse' && !e.buttons)) select(e.currentTarget, e.clientX)
+      }}
+      onPointerLeave={e => {
+        if (!e.currentTarget.hasPointerCapture(e.pointerId)) reset()
+      }}
+      onPointerUp={reset}
+      onPointerCancel={reset}
+      onLostPointerCapture={reset}
     >
-      <svg viewBox="0 0 320 100" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
-            <stop stopColor="#e5322d" stopOpacity=".12" />
-            <stop offset="1" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        {!mini && <path d={'M' + pts.join(' L') + ' L320 100 H0 Z'} fill="url(#fill)" />}
-        <motion.polyline
-          initial={reduce ? false : { pathLength: 0 }}
+      <svg viewBox="0 0 320 100" preserveAspectRatio="none" aria-hidden>
+        {!mini && (
+          <>
+            <defs>
+              <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+                <stop stopColor="#e5322d" stopOpacity=".16" />
+                <stop offset="1" stopColor="#e5322d" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            {[10, 50, 90].map(y => (
+              <path key={y} d={'M0 ' + y + 'H320'} stroke="#ffffff15" strokeDasharray="3 5" />
+            ))}
+            {!pts.some((_, j) => gap(j)) && <path d={path + ' L320 100 H0 Z'} fill="url(#fill)" />}
+          </>
+        )}
+        <motion.path
+          initial={reduce || mini ? false : { pathLength: 0 }}
           animate={{ pathLength: 1 }}
-          points={pts.join(' ')}
+          transition={{ duration: 0.42, ease: 'easeOut' }}
+          d={path}
           fill="none"
           stroke={color}
-          strokeWidth={mini ? 5 : 2}
+          strokeWidth={mini ? 5 : 2.25}
           strokeLinejoin="round"
+          strokeLinecap="round"
         />
+        {line.length < 25 && pts.map(([a, b], j) => <circle key={j} cx={a} cy={b} r={mini ? 3 : 2.4} fill={color} />)}
+        {i >= 0 && <line x1={pts[i][0]} x2={pts[i][0]} y1="0" y2="100" stroke="#ffffff99" strokeDasharray="4 3" />}
       </svg>
-      {!mini && line[idx] !== undefined && (
-        <small className="tip" style={{ left: Math.min(80, (idx / line.length) * 100) + '%' }}>
-          {fmt(line[idx])} TON
-        </small>
+      {i >= 0 && (
+        <>
+          <i className="cursor-dot" style={{ left: pts[i][0] / 3.2 + '%', top: pts[i][1] + '%' }} />
+          <output className="tip" style={mini ? undefined : { left: 'clamp(72px,' + pts[i][0] / 3.2 + '%,100% - 72px)' }}>
+            <b>{fmt(line[i], 5)} TON</b>
+            {!!at && <small>{stamp(at)}</small>}
+          </output>
+        </>
       )}
     </div>
   )
 }
-
 export const Avatar = ({ u }: { u: Snap['u'] }) => {
   const [bad, fail] = useState('')
   const initial = Array.from(u.name.replace(/^@/, '').trim())[0]?.toUpperCase() ?? '•'
