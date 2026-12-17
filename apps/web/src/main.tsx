@@ -2,7 +2,7 @@ import { useQuotes, stamp } from './quotes'
 import { Snow } from './snow'
 import { Gate, Law } from './legal'
 import { useBoot } from './boot'
-import { useEffect, useRef, useState, useMemo } from 'react'
+import { memo, useEffect, useRef, useState, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { TonConnectUIProvider } from '@tonconnect/ui-react'
@@ -18,7 +18,7 @@ import { Detail } from './detail'
 import { Adm } from './adm'
 import '@fontsource-variable/inter'
 import './app.css'
-const Ticker = ({ st }: { st: St }) => (
+const Ticker = memo(({ st }: { st: St }) => (
   <div className="ticker">
     <div>
       {[0, 1].map(i => (
@@ -38,7 +38,7 @@ const Ticker = ({ st }: { st: St }) => (
       ))}
     </div>
   </div>
-)
+))
 const App = () => {
   const { tab, dir, sheet, id } = useMS(),
     [el, ref] = useState<HTMLElement | null>(null),
@@ -55,21 +55,29 @@ const App = () => {
     isFetching
   } = useQuery({ queryKey: ['snap'], queryFn: snap, refetchInterval: demo ? false : 15000 })
   const { rows, usd, offline } = useQuotes()
-  const st = useMemo(() => (s ? stats(s, rows) : []), [s, rows])
+  const p = useMemo(() => (s ? { s: usd ? { ...s, usd } : s, st: stats(s, rows), offline } : null), [s, rows, usd, offline])
   useBoot(!!s, !!error)
   useProof()
   useEffect(() => {
     if (demo) return
     let ws: WebSocket,
       stop = false
+    let timer = 0
     const connect = () => {
       if (stop) return
       ws = new WebSocket(location.origin.replace('http', 'ws') + '/live')
-      ws.onmessage = () => refresh()
+      ws.onmessage = () => {
+        if (!timer)
+          timer = window.setTimeout(() => {
+            timer = 0
+            refresh()
+          }, 180)
+      }
       ws.onclose = () => setTimeout(connect, 3000)
     }
     connect()
     return () => {
+      clearTimeout(timer)
       stop = true
       ws.close()
     }
@@ -93,7 +101,7 @@ const App = () => {
     }
     requestAnimationFrame(frame)
   }, [])
-  if (!s)
+  if (!s || !p)
     return (
       <section className="stack">
         {error ? (
@@ -110,7 +118,7 @@ const App = () => {
         )}
       </section>
     )
-  const p = { s: usd ? { ...s, usd } : s, st, offline },
+  const { st } = p,
     it = s.items.find(v => v.id === id)
   return (
     <div
@@ -119,7 +127,7 @@ const App = () => {
         if ((e.target as Element).closest('button')) hpt()
       }}
       onPointerMove={e => {
-        if (!reduce) {
+        if (!reduce && !document.body.classList.contains('rolling')) {
           const v = (e.target as Element).closest<HTMLElement>('.card,.l3')
           v?.style.setProperty('--shine', ((e.clientX - v.getBoundingClientRect().left) / v.clientWidth - 0.5) * 24 + 'px')
         }
@@ -300,10 +308,10 @@ if (!demo) {
   tg.ready()
   tg.expand()
   if (tg.isVersionAtLeast('6.1')) {
-    tg.setBackgroundColor('#000000')
-    tg.setHeaderColor('#000000')
+    tg.setBackgroundColor('#08080a')
+    tg.setHeaderColor('#08080a')
   }
-  if (tg.isVersionAtLeast('7.10')) tg.setBottomBarColor('#000000')
+  if (tg.isVersionAtLeast('7.10')) tg.setBottomBarColor('#08080a')
 }
 createRoot(document.getElementById('root')!).render(
   <MotionConfig reducedMotion="user">

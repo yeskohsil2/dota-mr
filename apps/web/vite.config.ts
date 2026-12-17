@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 import { attach } from '../api/motion'
@@ -6,6 +6,7 @@ import fastify from 'fastify'
 import { defineConfig } from 'vite'
 import tailwind from '@tailwindcss/vite'
 import { fileURLToPath } from 'node:url'
+const lean = process.env.DM_LEAN === '1'
 export default defineConfig({
   plugins: [
     tailwind(),
@@ -13,9 +14,12 @@ export default defineConfig({
       name: 'compress-static',
       writeBundle({ dir }, bundle) {
         if (!dir) return
+        if (lean) mkdirSync(join(dir, 'gifts'), { recursive: true })
         for (const file of [...Object.keys(bundle).filter(k => /\.(css|js)$/.test(k)), 'gifts/index.json']) {
           const path = join(dir, file)
-          const d = readFileSync(path)
+          const d = readFileSync(
+            lean && file === 'gifts/index.json' ? fileURLToPath(new URL('./public/gifts/index.json', import.meta.url)) : path
+          )
           writeFileSync(path + '.br', brotliCompressSync(d, { params: { [constants.BROTLI_PARAM_QUALITY]: 6 } }))
           writeFileSync(path + '.gz', gzipSync(d))
         }
@@ -37,6 +41,7 @@ export default defineConfig({
   ],
   resolve: { alias: { '@': fileURLToPath(new URL('../../packages/shared', import.meta.url)) } },
   build: {
+    copyPublicDir: !lean,
     rollupOptions: {
       onwarn(w, cb) {
         if (w.code !== 'MODULE_LEVEL_DIRECTIVE' || !w.message.includes('use client')) cb(w)

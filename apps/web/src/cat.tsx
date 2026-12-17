@@ -1,8 +1,8 @@
-import { Live } from './live'
+import { Live, useView } from './live'
 import docs from './ready.json'
-import { useReducedMotion, useInView } from 'framer-motion'
+import { useReducedMotion } from 'framer-motion'
 import { useMS } from './data'
-import { useState, useRef, type ReactElement, type ReactNode } from 'react'
+import { useEffect, useState, useRef, type ReactElement, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Check, Search } from 'lucide-react'
 import { BSheet } from './ui'
@@ -24,23 +24,60 @@ export const background = (v: string) => {
   const c = colors[v]
   return c ? { background: 'radial-gradient(circle,' + c[0] + ',' + c[1] + ' 72%)', color: c[3] } : undefined
 }
+const masks = new Map<number, string>()
+let atlas: Promise<HTMLImageElement> | undefined
+const mask = async (i: number) => {
+  if (!atlas) {
+    const img = new Image()
+    img.src = '/gifts/masks.webp'
+    atlas = img
+      .decode()
+      .then(() => img)
+      .catch(e => {
+        atlas = undefined
+        throw e
+      })
+  }
+  const img = await atlas
+  const prev = masks.get(i)
+  if (prev) return prev
+  const c = document.createElement('canvas')
+  c.width = c.height = 192
+  const ctx = c.getContext('2d')!
+  for (let j = 0; j < 4; j++) {
+    const big = j === 0 || j === 3
+    const w = big ? 38 : 23
+    ctx.save()
+    ctx.translate((j % 2) * 96 + 48, Math.floor(j / 2) * 96 + 48)
+    ctx.rotate(big ? -0.314 : 0.349)
+    ctx.globalAlpha = big ? 0.28 : 0.2
+    ctx.drawImage(img, (i % 27) * 128, Math.floor(i / 27) * 128, 128, 128, -w / 2, -w / 2, w, w)
+    ctx.restore()
+  }
+  const src = 'url(' + c.toDataURL() + ')'
+  if (masks.size >= 128) masks.delete(masks.keys().next().value!)
+  masks.set(i, src)
+  return src
+}
+const Motif = ({ i, color }: { i: number; color: string }) => {
+  const [src, set] = useState(() => masks.get(i))
+  useEffect(() => {
+    if (src) return
+    let active = true
+    mask(i)
+      .then(v => active && set(v))
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [i, src])
+  return src ? <i style={{ backgroundColor: color, maskImage: src }} /> : null
+}
 export const Pattern = ({ bg, sym, children }: { bg: string; sym: string; children: ReactNode }) => {
   const i = palette.symbols.indexOf(sym)
-  const mask = sprite('masks', i, palette.symbols.length, 27)
   return (
     <span className="pattern" style={background(bg)}>
-      {i >= 0 &&
-        Array.from({ length: 25 }, (_, j) => (
-          <i
-            key={j}
-            style={{
-              backgroundColor: colors[bg]?.[2] ?? '#222',
-              maskImage: mask.backgroundImage,
-              maskSize: mask.backgroundSize,
-              maskPosition: mask.backgroundPosition
-            }}
-          />
-        ))}
+      {i >= 0 && <Motif key={i} i={i} color={colors[bg]?.[2] ?? '#222'} />}
       {children}
     </span>
   )
@@ -64,14 +101,13 @@ export const GiftArt = ({
   hero?: boolean
 }) => {
   const ref = useRef<HTMLSpanElement>(null)
-  const visible = useInView(ref)
   const active = useMS(s => s.anim && (hero || !s.sheet))
   const model = it.attr[0]?.[0],
     bg = it.attr[1]?.[0]
   const docId = ready[it.cId + ':' + model]
   const reduce = useReducedMotion()
-  const play = !reduce && visible && active && !!colors[bg] && !save
-  const { data } = useQuery({ ...catalog, enabled: play && !docId && !!model })
+  const play = useView(ref, !docId && !!model && !reduce && active && !!colors[bg] && !save)
+  const { data } = useQuery({ ...catalog, enabled: play })
   const id = docId ?? data?.find(g => norm(g.id) === norm(it.cId))?.models.find(m => m[0] === model)?.[2]
   const cover = !it.img.startsWith('data:') && !it.img.startsWith('/gifts/cards/')
   const pattern = colors[bg] && (id || !cover)
@@ -214,9 +250,10 @@ export const Catalog = ({ p, show }: { p: Props; show: (id: string) => void }) =
   const { data, error, refetch } = useQuery(catalog)
   const [q, find] = useState(''),
     [g, pick] = useState<Gift>()
+  const query = norm(q)
   const rows = data
     ?.map((v, i) => ({ v, i }))
-    .filter(({ v }) => [v.name, ...v.models.map(m => m[0])].some(a => norm(a).includes(norm(q))))
+    .filter(({ v }) => !query || norm(v.name).includes(query) || v.models.some(m => norm(m[0]).includes(query)))
   return (
     <BSheet title={g?.name ?? tr('Каталог подарков', 'Gift catalog')} full>
       {!data ? (

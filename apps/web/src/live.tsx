@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useInView, useReducedMotion } from 'framer-motion'
+import { useEffect, useRef, useState, type RefObject, type ReactNode } from 'react'
+import { useReducedMotion } from 'framer-motion'
 import type { AnimationItem } from 'lottie-web'
 import { useMS } from './data'
 import docs from './ready.json'
@@ -35,53 +35,95 @@ const limits = { hero: 768, model: 512, card: 368, tile: 168 }
 type Job = { item: AnimationItem; size: Size; start: number; next: number; failed: () => void }
 const jobs = new Set<Job>()
 const queue = new Set<() => void>()
-const drain = () => {
-  const [cb] = queue
-  if (!cb) return
-  queue.delete(cb)
-  cb()
-  if (queue.size) requestAnimationFrame(drain)
+let raf = 0,
+  rolling = 0
+const start = () => {
+  if (!raf && !rolling && !document.hidden && (queue.size || jobs.size)) raf = requestAnimationFrame(tick)
 }
-const slot = () =>
-  new Promise<void>(ok => {
-    if (!queue.size) requestAnimationFrame(drain)
-    queue.add(ok)
-  })
-let raf = 0
 const tick = (now: number) => {
   raf = 0
-  if (document.hidden) return
-  const end = performance.now() + 10
+  if (rolling || document.hidden) return
+  const end = performance.now() + (document.body.classList.contains('lite') ? 4 : 7)
   const overlay = !!useMS.getState().sheet
-  for (const job of [...jobs]) {
-    const { item, size } = job
-    if (now + 1 < job.next || (size === 'card' && overlay)) continue
-    if (size === 'tile' && performance.now() > end) continue
+  const [init] = queue
+  if (init) {
+    queue.delete(init)
+    init()
+  }
+  let active = false
+  const batch = [...jobs]
+  for (const job of batch) {
+    const { size, item } = job
+    if (size === 'card' && overlay) continue
+    active = true
+    if (now + 0.7 < job.next) continue
+    if ((size === 'tile' || size === 'card') && performance.now() > end) continue
     const fps = Math.min(item.frameRate, rates[size])
-    job.next = Math.max(now, job.next + 1000 / fps)
+    job.next = Math.max(now + 500 / fps, job.next + 1000 / fps)
     try {
       item.goToAndStop(Math.floor((Math.max(0, now - job.start) * item.frameRate) / 1000) % item.totalFrames, true)
     } catch {
       job.failed()
     }
-    if (size === 'tile' && jobs.delete(job)) jobs.add(job)
+    if ((size === 'card' || size === 'tile') && jobs.delete(job)) jobs.add(job)
   }
-  start()
+  if (active || queue.size) start()
 }
-const start = () => {
-  if (!raf && jobs.size && !document.hidden && (!useMS.getState().sheet || [...jobs].some(j => j.size !== 'card')))
-    raf = requestAnimationFrame(tick)
-}
-document.addEventListener('visibilitychange', start)
-useMS.subscribe((s, prev) => {
-  if (prev.sheet && !s.sheet) start()
+const watchers = new Map<Element, (on: boolean) => void>()
+const changed = new Map<Element, boolean>()
+const observer = new IntersectionObserver(entries => {
+  for (const { target, isIntersecting } of entries) {
+    if (rolling) changed.set(target, isIntersecting)
+    else watchers.get(target)?.(isIntersecting)
+  }
 })
+export const useView = (ref: RefObject<HTMLElement>, watch = true) => {
+  const [visible, set] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || !watch) return
+    watchers.set(el, set)
+    observer.observe(el)
+    return () => {
+      observer.unobserve(el)
+      watchers.delete(el)
+      changed.delete(el)
+    }
+  }, [watch, ref])
+  return watch && visible
+}
+const scroll = (e: Event) => {
+  if (!(e.target instanceof HTMLElement) || !e.target.matches('main,.tiles,.sheet')) return
+  if (!rolling) document.body.classList.add('rolling')
+  clearTimeout(rolling)
+  rolling = window.setTimeout(() => {
+    rolling = 0
+    document.body.classList.remove('rolling')
+    for (const [el, on] of changed) watchers.get(el)?.(on)
+    changed.clear()
+    start()
+  }, 105)
+}
+document.addEventListener('scroll', scroll, { capture: true, passive: true })
+document.addEventListener('visibilitychange', start)
+const off = useMS.subscribe((s, prev) => {
+  if (prev.sheet !== s.sheet) start()
+})
+if (import.meta.hot)
+  import.meta.hot.dispose(() => {
+    off()
+    observer.disconnect()
+    cancelAnimationFrame(raf)
+    clearTimeout(rolling)
+    document.body.classList.remove('rolling')
+    document.removeEventListener('scroll', scroll, true)
+    document.removeEventListener('visibilitychange', start)
+  })
 export const Live = ({ id, size, children, label }: { id?: string; size: Size; children?: ReactNode; label: string }) => {
   const ref = useRef<HTMLSpanElement>(null)
-  const visible = useInView(ref)
   const enabled = useMS(s => s.anim)
   const reduce = useReducedMotion()
-  const play = !!id && visible && enabled && !save && !reduce
+  const play = useView(ref, !!id && enabled && !save && !reduce)
   const [state, show] = useState('')
   useEffect(() => {
     const el = ref.current
@@ -89,7 +131,8 @@ export const Live = ({ id, size, children, label }: { id?: string; size: Size; c
       show('')
       return
     }
-    let disposed = false,
+    let release: (() => void) | undefined,
+      disposed = false,
       item: AnimationItem | undefined,
       job: Job | undefined,
       ro: ResizeObserver | undefined
@@ -107,7 +150,12 @@ export const Live = ({ id, size, children, label }: { id?: string; size: Size; c
     const load = async () => {
       const [{ default: lottie }, text] = await warm(id)
       if (disposed) return
-      if (size === 'tile' || size === 'card') await slot()
+      if (size === 'tile' || size === 'card')
+        await new Promise<void>(ok => {
+          release = ok
+          queue.add(ok)
+          start()
+        })
       if (disposed) return
       const data = JSON.parse(text)
       if (
@@ -133,13 +181,30 @@ export const Live = ({ id, size, children, label }: { id?: string; size: Size; c
       job = { item, size, start: now, next: now, failed: fail }
       jobs.add(job)
       start()
-      ro = new ResizeObserver(() => item?.resize())
+      let w = width,
+        h = el.clientHeight
+      ro = new ResizeObserver(() => {
+        if (el.clientWidth === w && el.clientHeight === h) return
+        w = el.clientWidth
+        h = el.clientHeight
+        item?.resize()
+      })
       ro.observe(el)
       show('ready')
     }
-    const tm = window.setTimeout(() => load().catch(fail), size === 'tile' ? 160 : size === 'card' ? 50 : 0)
+    const begin = () => load().catch(fail)
+    const tm = window.setTimeout(
+      () => {
+        if (rolling && (size === 'tile' || size === 'card')) {
+          release = begin
+          queue.add(begin)
+        } else begin()
+      },
+      size === 'tile' ? 140 : size === 'card' ? 50 : 0
+    )
     return () => {
       disposed = true
+      if (release) queue.delete(release)
       clearTimeout(tm)
       stop()
       el.replaceChildren()

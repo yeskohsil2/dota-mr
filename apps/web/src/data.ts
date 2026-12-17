@@ -1,9 +1,9 @@
-import { series, type Quote } from './quotes'
+export { val, stats, diff, row, type Props, type St } from './calc'
 import tg from '@twa-dev/sdk'
 import { create } from 'zustand'
 import { QueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
-import { DOC_REV, unit, type It, type Snap, type Cmd } from '@/idx'
+import { DOC_REV, type Snap, type Cmd } from '@/idx'
 export { tg }
 export const demo = import.meta.env.DEV && !tg.initData,
   q = new QueryClient({ defaultOptions: { queries: { retry: 1 } } })
@@ -118,34 +118,12 @@ export const act = async (op: Cmd['op'], ids: string[], extra: Partial<Cmd> = {}
   }
 }
 export const name = (s: string) => s.replace(/([a-z])([A-Z])/g, '$1 $2')
-export const fmt = (v: number, d = 2) => v.toLocaleString('en-US', { maximumFractionDigits: d, useGrouping: false })
-export const val = (it: It, s: Snap) =>
-  Number(it.ls?.pr ?? 0) / unit(it.ls?.cur ?? 'TON') / (it.ls?.cur === 'XTR' ? s.rate : 1)
-export const stats = (s: Snap, rows: Quote[] = []) =>
-  [...new Set(s.items.map(it => it.cId))].map(cId => {
-    const items = s.items.filter(it => it.cId === cId),
-      ls = items.filter(it => it.ls?.status === 'LISTED'),
-      hist = s.hist.filter(h => h.cId === cId).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
-    const cost = (h: Snap['hist'][number]) => Number(h.pr) / unit(h.cur) / (h.cur === 'XTR' ? s.rate : 1)
-    const day = hist.filter(h => Date.parse(h.at) > Date.now() - 86400000)
-    const old = hist.filter(h => Date.parse(h.at) <= Date.now() - 86400000).at(-1)
-    const fl = ls.length ? Math.min(...ls.map(it => val(it, s))) : hist.length ? cost(hist.at(-1)!) : 0
-    return {
-      cId,
-      fl,
-      market: series(rows, cId),
-      times: hist.map(v => Date.parse(v.at)),
-      img: items[0].img,
-      n: ls.length,
-      pct: old && day.length ? (cost(day.at(-1)!) / cost(old) - 1) * 100 : 0,
-      vol: day.reduce((a, h) => a + cost(h), 0),
-      line: hist.map(cost)
-    }
-  })
-export type St = ReturnType<typeof stats>
-export type Props = { s: Snap; st: St; offline?: boolean }
-export const diff = (it: It, { s, st }: Props) => {
-  const comp = s.items.filter(v => v.cId === it.cId && v.id !== it.id && v.ls?.status === 'LISTED').map(v => val(v, s))
-  const fl = comp.length ? Math.min(...comp) : st.find(v => v.cId === it.cId)?.fl
-  return fl ? Math.round((val(it, s) / fl - 1) * 100) : 0
+const formats = new Map<number, Intl.NumberFormat>()
+export const fmt = (v: number, d = 2) => {
+  let f = formats.get(d)
+  if (!f) {
+    f = new Intl.NumberFormat('en-US', { maximumFractionDigits: d, useGrouping: false })
+    formats.set(d, f)
+  }
+  return f.format(v)
 }

@@ -38,6 +38,10 @@ export const Snow = () => {
     }
     const draw = (now: number) => {
       const lite = document.body.classList.contains('lite')
+      if (document.body.classList.contains('rolling')) {
+        frame = requestAnimationFrame(draw)
+        return
+      }
       if (now - last >= (lite ? 62 : 32) || !last) {
         t += Math.min(80, now - last) / 1000
         last = now

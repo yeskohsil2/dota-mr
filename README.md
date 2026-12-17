@@ -30,9 +30,10 @@ npm run lint
 npm run build
 npm test
 node tests/ui.mjs
+node tests/fps.mjs
 ```
 
-Браузерный тест требует запущенного Vite и /usr/bin/chromium. Для интеграционных тестов используйте отдельные пустые базы PostgreSQL и Redis. Экспортируйте DATABASE_URL, REDIS_URL, выполните npm run migrate и TEST_DB=1 npm test. Тесты создают записи.
+Браузерные тесты требуют запущенного Vite и /usr/bin/chromium. Для другой витрины задайте URL. Тест fps измеряет частоту requestAnimationFrame и 95-й перцентиль интервала между кадрами в миллисекундах. Сравнивайте на одном устройстве без параллельной сборки. Для интеграционных тестов используйте отдельные пустые базы PostgreSQL и Redis. Экспортируйте DATABASE_URL, REDIS_URL, выполните npm run migrate и TEST_DB=1 npm test. Тесты создают записи.
 
 ## Эксплуатация
 

@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { useTonConnectUI, useTonWallet } from '@tonconnect/ui-react'
 import { useQuery } from '@tanstack/react-query'
 import { Wallet, Copy, Check, Star, ArrowDownToLine, ChevronRight, ExternalLink, Box } from 'lucide-react'
 import { unit, minor, split, type Cmd } from '@/idx'
-import { api, set, useMS, demo, act, err, refresh, fmt, tr, open, nav, name, val, type Props } from './data'
+import { api, set, useMS, demo, act, err, refresh, fmt, tr, open, nav, name, row, val, type Props } from './data'
 import { Avatar, Money, Glass, BSheet, Empty, Chart, Swipe } from './ui'
 import { NCard } from './mkt'
 import { toast } from '@yusufceng1z/ding-react'
@@ -283,7 +283,7 @@ export const Inventory = ({ p, sell = false }: { p: Props; sell?: boolean }) => 
     [step, next] = useState(0)
   const all = s.items.filter(it => it.ownerId === s.u.id),
     items = all.filter(it => (sell ? it.status === 'HELD' : !idx || it.status === ['', 'HELD', 'LISTED', 'PENDING'][idx]))
-  const fl = (id: string) => st.find(v => v.cId === id)?.fl ?? 0,
+  const fl = (id: string) => row(st, id)?.fl ?? 0,
     total = all.reduce((a, v) => a + fl(v.cId), 0)
   const first = items.find(it => sel.includes(it.id)),
     pr = minor(a, cur),
@@ -296,17 +296,32 @@ export const Inventory = ({ p, sell = false }: { p: Props; sell?: boolean }) => 
       nav(1)
     }
   }
-  const costs = all.map(it => s.hist.filter(v => v.nId === it.id).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)))
-  const history = Array.from({ length: 24 }, (_, i) =>
-    costs.reduce((a, ls, j) => {
-      const v = ls.find(v => Date.parse(v.at) <= Date.now() - (23 - i) * 3600000)
-      return a + (v ? Number(v.pr) / unit(v.cur) / (v.cur === 'XTR' ? s.rate : 1) : fl(all[j].cId))
-    }, 0)
-  )
-  const cost = costs.reduce((a, ls) => {
-    const h = ls.find(v => v.buyer === s.u.id)
-    return a + (h ? Number(h.pr) / unit(h.cur) / (h.cur === 'XTR' ? s.rate : 1) : 0)
-  }, 0)
+  const { history, cost } = useMemo(() => {
+    if (sell) return { history: [], cost: 0 }
+    const times = Array.from({ length: 24 }, (_, i) => Date.now() - (23 - i) * 3600000)
+    const history = times.map(() => 0)
+    const prices = new Map<string, { at: number; v: number; mine: boolean }[]>()
+    for (const it of all) prices.set(it.id, [])
+    for (const h of s.hist)
+      prices
+        .get(h.nId)
+        ?.push({
+          at: Date.parse(h.at),
+          v: Number(h.pr) / unit(h.cur) / (h.cur === 'XTR' ? s.rate : 1),
+          mine: h.buyer === s.u.id
+        })
+    let cost = 0
+    for (const it of all) {
+      const ls = prices.get(it.id)!.sort((a, b) => b.at - a.at)
+      cost += ls.find(h => h.mine)?.v ?? 0
+      let j = 0
+      for (let i = 23; i >= 0; i--) {
+        while (j < ls.length && ls[j].at > times[i]) j++
+        history[i] += ls[j]?.v ?? fl(it.cId)
+      }
+    }
+    return { history, cost }
+  }, [s, st, sell])
   return (
     <section className="stack">
       <div className="row between">

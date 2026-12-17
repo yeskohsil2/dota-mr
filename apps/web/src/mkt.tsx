@@ -1,5 +1,5 @@
 import { stamp } from './quotes'
-import { useState, useRef, useEffect, type ReactNode } from 'react'
+import { memo, useMemo, useState, useRef, useEffect, type ReactNode } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
@@ -19,14 +19,15 @@ import {
 } from 'lucide-react'
 import { Catalog, GiftArt, background } from './cat'
 import { type It } from '@/idx'
-import { useMS, open, set, hpt, fmt, val, act, diff, name, tr, type Props, type St } from './data'
+import { useMS, open, set, hpt, fmt, val, act, row, diff, name, tr, type Props, type St } from './data'
 import { BSheet, Ton, Money, Chart, Empty } from './ui'
 export const fresh = (it: It) => Date.now() - Date.parse(it.ls?.at ?? it.at) < 600000
-export const NCard = ({ it, p, list = false, action }: { it: It; p: Props; list?: boolean; action?: ReactNode }) => {
+export const NCard = memo(({ it, p, list = false, action }: { it: It; p: Props; list?: boolean; action?: ReactNode }) => {
+  useMS(s => s.lng)
   const { s } = p,
     l = it.ls,
     fav = s.fav.includes(it.id),
-    market = p.st.find(v => v.cId === it.cId)?.market.at(-1),
+    market = row(p.st, it.cId)?.market.at(-1),
     pct = diff(it, p),
     tm = useRef(0),
     prev = useRef(l?.pr)
@@ -122,7 +123,7 @@ export const NCard = ({ it, p, list = false, action }: { it: It; p: Props; list?
         ))}
     </article>
   )
-}
+})
 const defaults = { fields: [[], [], [], []] as string[][], min: '', max: '', cur: '', low: false, new: false }
 const Filter = ({ ls, p, f, apply }: { ls: It[]; p: Props; f: typeof defaults; apply: (v: typeof defaults) => void }) => {
   const [v, edit] = useState(f),
@@ -318,23 +319,30 @@ export const Mkt = ({ p, el }: { p: Props; el: HTMLElement | null }) => {
     [an, analytics] = useState(false),
     [sort, order] = useState(2),
     [f, apply] = useState(defaults)
-  const ls = s.items.filter(
-    it =>
-      it.ls &&
-      ['LISTED', 'RESERVED'].includes(it.ls.status) &&
-      (!fav || s.fav.includes(it.id)) &&
-      (!col || it.cId === col) &&
-      [it.id, name(it.cId), '#' + it.id.split('-')[1], it.attr.flat()]
-        .join(' ')
-        .toLowerCase()
-        .includes(search.trim().toLowerCase())
+  const query = search.trim().toLowerCase()
+  const ls = useMemo(
+    () =>
+      s.items.filter(
+        it =>
+          it.ls &&
+          ['LISTED', 'RESERVED'].includes(it.ls.status) &&
+          (!fav || s.fav.includes(it.id)) &&
+          (!col || it.cId === col) &&
+          (!query ||
+            [it.id, name(it.cId), '#' + it.id.split('-')[1], it.attr.flat()].join(' ').toLowerCase().includes(query))
+      ),
+    [s, fav, col, query]
   )
-  const sorted = filter(ls, f, p).sort((a, b) => {
-    if (sort === 2) return Date.parse(b.ls!.at) - Date.parse(a.ls!.at)
-    if (sort === 3) return parseFloat(a.attr[0]?.[1]) - parseFloat(b.attr[0]?.[1])
-    if (sort === 4) return diff(a, p) - diff(b, p)
-    return (val(a, s) - val(b, s)) * (sort ? -1 : 1)
-  })
+  const sorted = useMemo(
+    () =>
+      filter(ls, f, p).sort((a, b) => {
+        if (sort === 2) return Date.parse(b.ls!.at) - Date.parse(a.ls!.at)
+        if (sort === 3) return parseFloat(a.attr[0]?.[1]) - parseFloat(b.attr[0]?.[1])
+        if (sort === 4) return diff(a, p) - diff(b, p)
+        return (val(a, s) - val(b, s)) * (sort ? -1 : 1)
+      }),
+    [ls, f, p, sort, s]
+  )
   const ref = useRef<HTMLDivElement>(null),
     [w, width] = useState(innerWidth - 32)
   useEffect(() => {
@@ -351,7 +359,7 @@ export const Mkt = ({ p, el }: { p: Props; el: HTMLElement | null }) => {
     count: Math.ceil(sorted.length / n),
     getScrollElement: () => el,
     estimateSize: () => size,
-    overscan: 3,
+    overscan: 2,
     scrollMargin: ref.current?.offsetTop ?? 0
   })
   useEffect(() => {
