@@ -20,3 +20,10 @@ it.each([
 it.each(['0', '-2', '0.1', '1e5'])('Запрет суммы %s', amt =>
   expect(cmd.safeParse({ key: crypto.randomUUID(), amt, op: 'sell', ids: ['a'] }).success).toBe(false)
 )
+it('Одна команда вывода и уникальные лоты', () => {
+  const d = { key: crypto.randomUUID(), ids: ['a', 'b'], amt: '100', op: 'sell' }
+  expect(cmd.safeParse(d).success).toBe(true)
+  expect(cmd.safeParse({ ...d, ids: ['a', 'a'] }).success).toBe(false)
+  expect(cmd.safeParse({ ...d, op: 'wd' }).success).toBe(false)
+  expect(cmd.safeParse({ ...d, ownerId: 'other' }).success).toBe(false)
+})

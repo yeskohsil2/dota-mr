@@ -52,7 +52,9 @@ export const err = (e: unknown) => {
 }
 let token = '',
   renew = 0
+export const liveToken = () => token
 export const api = async <T>(path: string, d?: unknown): Promise<T> => {
+  const sent = token
   const r = await fetch('/api/' + path, {
     method: d === undefined ? 'GET' : 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
@@ -60,7 +62,7 @@ export const api = async <T>(path: string, d?: unknown): Promise<T> => {
   })
   const v = await r.json()
   if (!r.ok) {
-    if (r.status === 401) token = ''
+    if (r.status === 401 && token === sent) token = ''
     throw Error(v.error)
   }
   return v

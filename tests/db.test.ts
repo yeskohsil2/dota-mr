@@ -42,6 +42,9 @@ describe.skipIf(!process.env.TEST_DB)('PostgreSQL', async () => {
         await scan()
         expect(await bal(db, uId, 'TON')).toBe(0n)
       }
+      mock.mockResolvedValueOnce(Response.json({ transactions: [{ ...tx, utime: tx.utime - 500 }] }))
+      await scan()
+      expect(await bal(db, uId, 'TON')).toBe(0n)
       mock.mockImplementation(async () => Response.json({ transactions: [tx, tx] }))
       await Promise.all([scan(), scan()])
       expect(await bal(db, uId, 'TON')).toBe(100n)
@@ -86,6 +89,7 @@ describe.skipIf(!process.env.TEST_DB)('PostgreSQL', async () => {
     await expect(
       verify(uId, { ...d, proof: { ...proof, signature: Buffer.alloc(64).toString('base64') } })
     ).rejects.toThrow()
+    await expect(verify(randomUUID(), d)).rejects.toThrow()
     await verify(uId, d)
     await expect(verify(uId, d)).rejects.toThrow()
   })
@@ -93,12 +97,77 @@ describe.skipIf(!process.env.TEST_DB)('PostgreSQL', async () => {
     a = randomUUID(),
     b = randomUUID(),
     nId = randomUUID()
+  it('API ограничивает доступ и проверяет JWT для WebSocket', async () => {
+    const { app } = await import('../apps/api/app')
+    const { DOC_REV } = await import('@/idx')
+    const { once } = await import('node:events')
+    const { WebSocket } = await import('ws')
+    const url = (await app.listen({ host: '127.0.0.1', port: 0 })).replace(/^http/, 'ws') + '/live'
+    const connect = async () => {
+      const w = new WebSocket(url, { origin: 'https://localhost' })
+      await once(w, 'open')
+      return w
+    }
+    const sub = String(Date.now()),
+      start = Date.now() - 35000
+    const auth = app.jwt.sign({ sub, start, accepted: true, rev: DOC_REV }, { expiresIn: '10m' })
+    const headers = { authorization: 'Bearer ' + auth, origin: 'https://localhost' }
+    try {
+      expect((await app.inject('/api/snap')).statusCode).toBe(401)
+      expect((await app.inject({ url: '/hook', method: 'POST', payload: {} })).statusCode).toBe(403)
+      expect(
+        (await app.inject({ url: '/api/snap', headers: { ...headers, origin: 'https://example.org' } })).statusCode
+      ).toBe(403)
+      expect((await app.inject({ url: '/api/adm', headers })).statusCode).toBe(403)
+      const session = await app.inject({ url: '/api/renew', method: 'POST', headers, payload: {} })
+      expect(app.jwt.verify(session.json().token)).toMatchObject({ sub, start })
+      const bad = await connect()
+      const close = once(bad, 'close')
+      bad.send('invalid')
+      expect((await close)[0]).toBe(1008)
+      const ws = await connect()
+      try {
+        const ready = once(ws, 'ping')
+        ws.send(auth)
+        const received = once(ws, 'message')
+        await ready
+        await rd.publish('market', 'update')
+        expect(String((await received)[0])).toBe('update')
+      } finally {
+        ws.close()
+      }
+      const key = 'quota:' + sub + ':/api/nonce'
+      await rd.set(key, 15, 'EX', 60)
+      expect((await app.inject({ url: '/api/nonce', headers })).statusCode).toBe(429)
+    } finally {
+      await app.close()
+    }
+  })
   afterAll(async () => {
     await jobs.close()
     rd.disconnect()
     await db.$disconnect()
   })
   const d = (op: Cmd['op'], id: string): Cmd => ({ op, key: randomUUID(), ids: [id], amt: '1000', cur: 'TON', bp: 500 })
+  it('Конкурирующие брони и вывод не используют уже занятый баланс', async () => {
+    const buyer = randomUUID(),
+      address = randomUUID(),
+      ids = [randomUUID(), randomUUID()]
+    await db.wallet.create({ data: { address, uId: buyer } })
+    await db.$transaction(t => post(t, randomUUID(), 'TON', '$ton', buyer, 1000n))
+    await db.nft.createMany({ data: ids.map(id => ({ id, ownerId: seller, cId: 'test', attr: [], img: 'a' })) })
+    await act(seller, { ...d('sell', ids[0]), ids })
+    const ls = await db.listing.findMany({ where: { nId: { in: ids } } })
+    const r = await Promise.allSettled(ls.map(l => act(buyer, d('reserve', l.id))))
+    expect(r.filter(v => v.status === 'fulfilled')).toHaveLength(1)
+    const held = await db.listing.findFirstOrThrow({ where: { buyer, status: 'RESERVED' } })
+    await act(buyer, d('reserve', held.id))
+    await expect(act(buyer, d('cash', address))).rejects.toThrow('с учётом брони')
+    expect(await bal(db, buyer, 'TON')).toBe(1000n)
+    await db.listing.update({ where: { id: held.id }, data: { until: new Date(0) } })
+    await act(buyer, d('cash', address))
+    expect(await bal(db, buyer, 'TON')).toBe(0n)
+  })
   it('Резерв, двойная покупка, комиссия, вывод и баланс', async () => {
     await db.nft.create({ data: { id: nId, ownerId: seller, cId: 'test', attr: [], img: 'a' } })
     await db.$transaction(async t => {

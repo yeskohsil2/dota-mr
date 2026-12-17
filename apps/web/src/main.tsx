@@ -9,7 +9,7 @@ import { TonConnectUIProvider } from '@tonconnect/ui-react'
 import { Toaster } from '@yusufceng1z/ding-react'
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion'
 import { Plus, RotateCw, ChevronRight } from 'lucide-react'
-import { useMS, q, tg, demo, refresh, snap, stats, open, name, fmt, hpt, nav, tr, type St } from './data'
+import { liveToken, useMS, q, tg, demo, refresh, snap, stats, open, name, fmt, hpt, nav, tr, type St } from './data'
 import { Money, BSheet } from './ui'
 import { WalletBtn, Acc, Funds, Inventory, Activity, useProof } from './acc'
 import { NBar } from './nav'
@@ -62,22 +62,35 @@ const App = () => {
     if (demo) return
     let ws: WebSocket,
       stop = false
-    let timer = 0
+    let timer = 0,
+      retry = 0,
+      wait = 1200
     const connect = () => {
       if (stop) return
       ws = new WebSocket(location.origin.replace('http', 'ws') + '/live')
+      ws.onopen = () => {
+        const token = liveToken()
+        if (!token) return ws.close()
+        ws.send(token)
+      }
       ws.onmessage = () => {
+        wait = 1200
         if (!timer)
           timer = window.setTimeout(() => {
             timer = 0
             refresh()
-          }, 180)
+          }, 1500)
       }
-      ws.onclose = () => setTimeout(connect, 3000)
+      ws.onclose = () => {
+        if (stop) return
+        retry = window.setTimeout(connect, wait + Math.random() * 500)
+        wait = Math.min(30000, wait * 2)
+      }
     }
     connect()
     return () => {
       clearTimeout(timer)
+      clearTimeout(retry)
       stop = true
       ws.close()
     }
@@ -96,10 +109,11 @@ const App = () => {
     const frame = (t: number) => {
       if (t - last > 26) slow++
       last = t
-      if (++n < 180) requestAnimationFrame(frame)
+      if (++n < 180) handle = requestAnimationFrame(frame)
       else if (slow > 45) document.body.classList.add('lite')
     }
-    requestAnimationFrame(frame)
+    let handle = requestAnimationFrame(frame)
+    return () => cancelAnimationFrame(handle)
   }, [])
   if (!s || !p)
     return (

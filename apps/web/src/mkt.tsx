@@ -310,6 +310,48 @@ const Analytics = ({ p }: { p: Props }) => {
     </>
   )
 }
+const Grid = memo(({ p, el, sorted, list }: { p: Props; el: HTMLElement | null; sorted: It[]; list: boolean }) => {
+  const ref = useRef<HTMLDivElement>(null),
+    [w, width] = useState(innerWidth - 32)
+  useEffect(() => {
+    if (!ref.current) return
+    const ro = new ResizeObserver(([v]) => {
+      if (v.contentRect.width) width(v.contentRect.width)
+    })
+    ro.observe(ref.current)
+    return () => ro.disconnect()
+  }, [])
+  const n = list ? 1 : w >= 1080 ? 5 : w >= 830 ? 4 : w >= 570 ? 3 : 2
+  const size = list ? 98 : (w - (n - 1) * 10) / n + (w < 570 ? 133 : 150)
+  const virtual = useVirtualizer({
+    count: Math.ceil(sorted.length / n),
+    getScrollElement: () => el,
+    estimateSize: () => size,
+    overscan: 2,
+    scrollMargin: ref.current?.offsetTop ?? 0
+  })
+  useEffect(() => {
+    virtual.measure()
+  }, [size, virtual])
+  return (
+    <div ref={ref} style={{ height: virtual.getTotalSize(), position: 'relative' }}>
+      {virtual.getVirtualItems().map(v => (
+        <div
+          key={v.key.toString()}
+          className="gridrow"
+          style={{
+            transform: 'translateY(' + (v.start - virtual.options.scrollMargin) + 'px)',
+            gridTemplateColumns: 'repeat(' + n + ',minmax(0,1fr))'
+          }}
+        >
+          {sorted.slice(v.index * n, v.index * n + n).map(it => (
+            <NCard key={it.id} it={it} p={p} list={list} />
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+})
 export const Mkt = ({ p, el }: { p: Props; el: HTMLElement | null }) => {
   const { sheet, col } = useMS(),
     { s, st } = p,
@@ -343,28 +385,6 @@ export const Mkt = ({ p, el }: { p: Props; el: HTMLElement | null }) => {
       }),
     [ls, f, p, sort, s]
   )
-  const ref = useRef<HTMLDivElement>(null),
-    [w, width] = useState(innerWidth - 32)
-  useEffect(() => {
-    if (!ref.current) return
-    const ro = new ResizeObserver(([v]) => {
-      if (v.contentRect.width) width(v.contentRect.width)
-    })
-    ro.observe(ref.current)
-    return () => ro.disconnect()
-  }, [an])
-  const n = list ? 1 : w >= 1080 ? 5 : w >= 830 ? 4 : w >= 570 ? 3 : 2
-  const size = list ? 98 : (w - (n - 1) * 10) / n + (w < 570 ? 133 : 150)
-  const virtual = useVirtualizer({
-    count: Math.ceil(sorted.length / n),
-    getScrollElement: () => el,
-    estimateSize: () => size,
-    overscan: 2,
-    scrollMargin: ref.current?.offsetTop ?? 0
-  })
-  useEffect(() => {
-    virtual.measure()
-  }, [size, virtual])
   const clear = () => {
     apply(defaults)
     set({ col: '' })
@@ -477,22 +497,7 @@ export const Mkt = ({ p, el }: { p: Props; el: HTMLElement | null }) => {
             </div>
           </div>
           {!sorted.length && <Empty title="Ничего не найдено" action="Сбросить фильтры" cb={clear} />}
-          <div ref={ref} style={{ height: virtual.getTotalSize(), position: 'relative' }}>
-            {virtual.getVirtualItems().map(v => (
-              <div
-                key={v.key.toString()}
-                className="gridrow"
-                style={{
-                  transform: 'translateY(' + (v.start - virtual.options.scrollMargin) + 'px)',
-                  gridTemplateColumns: 'repeat(' + n + ',minmax(0,1fr))'
-                }}
-              >
-                {sorted.slice(v.index * n, v.index * n + n).map(it => (
-                  <NCard key={it.id} it={it} p={p} list={list} />
-                ))}
-              </div>
-            ))}
-          </div>
+          <Grid p={p} el={el} sorted={sorted} list={list} />
           <AnimatePresence>{sheet === 'filters' && <Filter f={f} apply={apply} p={p} ls={ls} />}</AnimatePresence>
         </>
       )}

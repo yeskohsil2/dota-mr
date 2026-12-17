@@ -61,6 +61,7 @@ model Listing {
   bp      Int?
 
   @@index([cId, pr, status])
+  @@index([buyer, cur, status, until])
   @@index([ownerId, status])
   @@index([at])
 }
@@ -138,6 +139,7 @@ model PriceHistory {
   at     DateTime @default(now())
 
   @@index([nId, at])
+  @@index([at])
   @@index([cId, at])
 }
 

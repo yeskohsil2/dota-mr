@@ -15,6 +15,7 @@ const get = (id: string) => {
     .then(async res => {
       if (!res.ok) throw Error('TGS')
       const text = await res.text()
+      if (!text.startsWith('{') && !text.trimStart().startsWith('{')) throw Error('TGS')
       if (text.length > 4194304) throw Error('TGS')
       cache.set(id, text)
       let size = 0
@@ -34,6 +35,7 @@ const rates = { hero: 60, model: 60, card: 30, tile: 24 }
 const limits = { hero: 768, model: 512, card: 368, tile: 168 }
 type Job = { item: AnimationItem; size: Size; start: number; next: number; failed: () => void }
 const jobs = new Set<Job>()
+const batch: Job[] = []
 const queue = new Set<() => void>()
 let raf = 0,
   rolling = 0
@@ -45,19 +47,22 @@ const tick = (now: number) => {
   if (rolling || document.hidden) return
   const end = performance.now() + (document.body.classList.contains('lite') ? 4 : 7)
   const overlay = !!useMS.getState().sheet
-  const [init] = queue
+  const init = queue.values().next().value
   if (init) {
     queue.delete(init)
     init()
   }
-  let active = false
-  const batch = [...jobs]
+  let active = false,
+    tiles = 0
+  batch.length = 0
+  for (const job of jobs) batch.push(job)
   for (const job of batch) {
     const { size, item } = job
     if (size === 'card' && overlay) continue
     active = true
     if (now + 0.7 < job.next) continue
     if ((size === 'tile' || size === 'card') && performance.now() > end) continue
+    if (size === 'tile' && ++tiles > 6) continue
     const fps = Math.min(item.frameRate, rates[size])
     job.next = Math.max(now + 500 / fps, job.next + 1000 / fps)
     try {
@@ -67,6 +72,7 @@ const tick = (now: number) => {
     }
     if ((size === 'card' || size === 'tile') && jobs.delete(job)) jobs.add(job)
   }
+  batch.length = 0
   if (active || queue.size) start()
 }
 const watchers = new Map<Element, (on: boolean) => void>()

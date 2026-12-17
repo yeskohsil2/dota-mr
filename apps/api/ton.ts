@@ -23,8 +23,8 @@ export const verify = async (uId: string, d: unknown) => {
       proof: z.object({
         timestamp: z.number().int(),
         domain: z.object({ lengthBytes: z.number(), value: z.string() }),
-        payload: z.string(),
-        signature: z.string()
+        payload: z.string().regex(/^[0-9a-f]{64}$/),
+        signature: z.string().regex(/^[A-Za-z0-9+/]{86}==$/)
       })
     })
     .parse(d)
@@ -62,7 +62,14 @@ export const verify = async (uId: string, d: unknown) => {
       pk
     )
   )
-  ok((await rd.getdel('proof:' + p.payload)) === uId)
+  ok(
+    (await rd.eval(
+      "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) end return 0",
+      1,
+      'proof:' + p.payload,
+      uId
+    )) === 1
+  )
   const w = { address: a.toRawString(), uId }
   await db.wallet.upsert({ where: { uId }, update: w, create: w })
 }
@@ -79,6 +86,8 @@ export const tonBal = async (address: string) =>
 export const scan = async () => {
   const deps = await db.deposit.findMany({ where: { hash: null, address: { not: 'XTR' } } })
   if (!deps.length) return
+  const byId = new Map(deps.map(d => [d.id, d]))
+  const earliest = deps.reduce((t, d) => Math.min(t, +d.at), Infinity)
   const dest = Address.parse(cfg.TON_ADDRESS)
   let before = ''
   for (let i = 0; i < 50; i++) {
@@ -111,9 +120,10 @@ export const scan = async () => {
         .safeParse(tx.in_msg)
       if (!msg.success) continue
       const m = msg.data,
-        dep = deps.find(v => v.id === m.decoded_body.text)
+        dep = byId.get(m.decoded_body.text)
       if (
         !dep ||
+        tx.utime < Math.floor(+dep.at / 1000) ||
         !dest.equals(Address.parse(m.destination.address)) ||
         dep.address !== Address.parse(m.source.address).toRawString() ||
         dep.amt !== BigInt(m.value)
@@ -123,9 +133,11 @@ export const scan = async () => {
         if ((await t.deposit.updateMany({ where: { id: dep.id, hash: null }, data: { hash: tx.hash } })).count)
           await post(t, dep.id, 'TON', '$ton', dep.uId, dep.amt)
       })
+      byId.delete(dep.id)
       await live()
+      if (!byId.size) return
     }
-    if (ls.length < 100 || ls.at(-1)!.utime * 1000 < Math.min(...deps.map(v => +v.at)) - 60000) break
+    if (ls.length < 100 || ls.at(-1)!.utime * 1000 < earliest) break
     before = '&before_lt=' + ls.at(-1)!.lt
   }
 }

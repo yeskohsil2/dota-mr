@@ -12,10 +12,17 @@ export const act = async (uId: string, d: Cmd) => {
     const prev = await t.order.findUnique({ where: { id: key } })
     if (prev) {
       ok(prev.uId === uId && prev.op === op && isDeepStrictEqual(prev.body, d))
-      return key
+      return false
     }
     await t.order.create({ data: { id: key, uId, op, body: d } })
     await lock(t, uId)
+    const available = async () => {
+      const reserved = await t.listing.aggregate({
+        where: { buyer: uId, cur, status: 'RESERVED', until: { gt: new Date() } },
+        _sum: { pr: true }
+      })
+      ok((await bal(t, uId, cur)) - (reserved._sum.pr ?? 0n) >= pr, 'Недостаточно свободных средств с учётом брони')
+    }
     if (op === 'fee') {
       ok(adm && bp !== undefined)
       await t.setting.upsert({ where: { id: 'main' }, create: { id: 'main', bp }, update: { bp } })
@@ -30,6 +37,7 @@ export const act = async (uId: string, d: Cmd) => {
         await t.deposit.create({ data: { id: key, uId, address: cur === 'TON' ? w!.address : 'XTR', amt: pr } })
       else {
         ok(id === w!.address)
+        await available()
         await t.cash.create({ data: { id: key, uId, amt: pr, address: w!.address } })
         await post(t, key, cur, uId, '$pending', pr)
       }
@@ -41,7 +49,10 @@ export const act = async (uId: string, d: Cmd) => {
       await post(t, key, 'TON', '$pending', '$external', a.amt)
     } else if (op === 'fav') {
       const where = { uId, nId: id }
-      if (!(await t.favorite.deleteMany({ where })).count) await t.favorite.create({ data: where })
+      if (!(await t.favorite.deleteMany({ where })).count) {
+        ok(await t.nft.count({ where: { id, OR: [{ ownerId: uId }, { status: 'LISTED' }] } }))
+        await t.favorite.create({ data: where })
+      }
     } else if (op === 'sell' || op === 'wd') {
       for (const nId of [...ids].sort()) {
         await t.$queryRaw`SELECT id FROM "Nft" WHERE id=${nId} FOR UPDATE`
@@ -84,8 +95,8 @@ export const act = async (uId: string, d: Cmd) => {
           const reserved = status === 'RESERVED' && l.buyer === uId && l.until && +l.until > Date.now()
           if (op === 'reserve') {
             ok(free || reserved, 'Лот занят')
-            ok((await bal(t, uId, cur)) >= pr, 'Недостаточно средств')
-            if (free)
+            if (free) {
+              await available()
               await t.listing.update({
                 where: { id },
                 data: {
@@ -95,6 +106,7 @@ export const act = async (uId: string, d: Cmd) => {
                   bp: (await t.setting.findUnique({ where: { id: 'main' } }))?.bp ?? 500
                 }
               })
+            }
           } else {
             ok(op === 'buy' && reserved && bp === l.bp, 'Бронь истекла или комиссия изменилась')
             const { fee, net } = split(pr, bp)
@@ -107,8 +119,8 @@ export const act = async (uId: string, d: Cmd) => {
         }
       }
     }
-    return key
+    return true
   })
-  await live()
-  return r
+  if (r && ['buy', 'reserve', 'fee', 'cancel', 'reprice', 'freeze', 'sell', 'offer', 'settle'].includes(op)) await live()
+  return key
 }

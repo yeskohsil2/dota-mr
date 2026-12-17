@@ -11,6 +11,7 @@ export const cfg = z
     BOT_NAME: s,
     VAULT: s,
     SUPPORT: s,
+    TRUST_PROXY: z.preprocess(v => (v === '' ? undefined : v), z.string().ip().optional()),
     WEB_URL: z.string().url().startsWith('https://'),
     JWT_KEY: k,
     HOOK_KEY: k.regex(/^[\w-]+$/),

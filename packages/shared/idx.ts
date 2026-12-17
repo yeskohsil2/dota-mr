@@ -5,34 +5,37 @@ export const WD_ST = 25,
   cur = z.enum(['TON', 'XTR']),
   id = z.string().min(1).max(120),
   amt = z.string().regex(/^[1-9]\d{0,15}$/)
-export const cmd = z.object({
-  key: z.string().uuid(),
-  op: z.enum([
-    'sell',
-    'reprice',
-    'reserve',
-    'buy',
-    'cancel',
-    'fav',
-    'offer',
-    'wd',
-    'dep',
-    'ntf',
-    'freeze',
-    'fee',
-    'retry',
-    'cash',
-    'settle'
-  ]),
-  ids: z.array(id).min(1).max(30),
-  cur: cur.default('TON'),
-  amt: amt.optional(),
-  bp: z.number().int().min(0).max(2000).optional(),
-  hash: z
-    .string()
-    .regex(/^[a-f0-9]{64}$/)
-    .optional()
-})
+export const cmd = z
+  .object({
+    key: z.string().uuid(),
+    op: z.enum([
+      'sell',
+      'reprice',
+      'reserve',
+      'buy',
+      'cancel',
+      'fav',
+      'offer',
+      'wd',
+      'dep',
+      'ntf',
+      'freeze',
+      'fee',
+      'retry',
+      'cash',
+      'settle'
+    ]),
+    ids: z.array(id).min(1).max(30),
+    cur: cur.default('TON'),
+    amt: amt.optional(),
+    bp: z.number().int().min(0).max(2000).optional(),
+    hash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional()
+  })
+  .strict()
+  .refine(d => (d.op === 'sell' ? new Set(d.ids).size === d.ids.length : d.ids.length === 1))
 export type Cmd = z.infer<typeof cmd>
 export type Attr = [string, string][]
 export type It = {
