@@ -1,3 +1,4 @@
+import { warm } from './live'
 import { useEffect } from 'react'
 import { catalog } from './cat'
 import { q, useMS } from './data'
@@ -17,17 +18,19 @@ export const useBoot = (ok: boolean, error: boolean) => {
       const fast = !(navigator as Navigator & { connection?: { saveData: boolean } }).connection?.saveData
       const anim = fast && useMS.getState().anim && !matchMedia('(prefers-reduced-motion: reduce)').matches
       const bar = boot.querySelector('progress')!
+      const ids = new Set<string>()
       const urls = new Set<string>()
       for (const el of document.querySelectorAll<HTMLElement>('.art .back')) {
         const r = el.getBoundingClientRect()
         if (!r.width || r.top >= innerHeight || r.bottom < 0) continue
         const src = el.querySelector('img')?.src
         if (src) urls.add(src)
-        if (anim && el.dataset.motion) urls.add(el.dataset.motion)
+        if (anim && el.dataset.motion) ids.add(el.dataset.motion)
       }
       if (anim && urls.size) urls.add('/gifts/masks.webp')
       const tasks: Promise<unknown>[] = [
         document.fonts.ready,
+        ...Array.from(ids, warm),
         ...Array.from(urls, src => {
           const img = new Image()
           img.src = src

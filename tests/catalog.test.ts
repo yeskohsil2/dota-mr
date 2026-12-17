@@ -1,3 +1,4 @@
+import { gunzipSync } from 'node:zlib'
 import { it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import sharp from 'sharp'
@@ -38,6 +39,9 @@ it('У всех моделей есть документ, локальные Web
   for (const g of gifts) expect(ready[g.id + ':' + g.models[0][0]]).toBe(g.models[0][2])
   for (const [k, id] of Object.entries(ready)) {
     expect(docs.get(k)).toBe(id)
+    const v = JSON.parse(gunzipSync(readFileSync('apps/api/vector/' + id + '.tgs')).toString())
+    expect([v.w, v.h, v.fr]).toEqual([512, 512, 60])
+    expect(v.op - v.ip).toBeGreaterThan(1)
     const m = await sharp('apps/web/public/motion/' + id + '.webp', { animated: true }).metadata()
     expect(m.pages).toBeGreaterThan(1)
     expect(m.loop).toBe(0)

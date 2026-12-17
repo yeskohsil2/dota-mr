@@ -3,7 +3,9 @@ import { strict as assert } from 'node:assert'
 const b = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] })
 try {
   const p = await b.newPage({ viewport: { width: 390, height: 844 } })
-  await p.addInitScript(()=>{localStorage.dmConsent="1.0"})
+  await p.addInitScript(() => {
+    localStorage.dmConsent = '1.0'
+  })
   const errors = []
   p.on('pageerror', e => errors.push(e.message))
   p.on('response', r => {
@@ -23,13 +25,23 @@ try {
   await p.locator('.tile').first().waitFor()
   assert.equal(await p.locator('.tile').count(), 125)
   await screen('gifts2')
+  const tiles = p.locator('.tiles')
+  await tiles.evaluate(async el => {
+    for (let i = 0; i < 20; i++) {
+      el.scrollTop += 280
+      await new Promise(requestAnimationFrame)
+    }
+  })
+  await p.locator('.tile').last().locator('.playing canvas').waitFor()
+  assert((await tiles.locator('canvas').count()) < 30)
+  await tiles.evaluate(el => (el.scrollTop = 0))
   await click('Plush Pepe')
   await p.locator('.choices').waitFor()
   await p.locator('.tile').nth(2).click()
-  await p.locator('.sample img.model').waitFor()
+  await p.locator('.sample .model-vector.playing canvas').waitFor()
   await screen('models2')
   await p.locator('.tile').nth(3).click()
-  await p.locator('.sample img[alt="Stripes"]').waitFor({ timeout: 20000 })
+  await p.locator('.sample .playing[aria-label="Stripes"] canvas').waitFor({ timeout: 20000 })
   await p.locator('.choices button').nth(1).click()
   await p.locator('.tile').nth(3).click()
   await p.locator('.choices button').last().click()

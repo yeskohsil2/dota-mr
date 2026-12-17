@@ -1,7 +1,8 @@
+import { Live } from './live'
 import docs from './ready.json'
 import { useReducedMotion, useInView } from 'framer-motion'
 import { useMS } from './data'
-import { useState, useRef, useEffect, cloneElement, type ReactElement, type ReactNode } from 'react'
+import { useState, useRef, type ReactElement, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Check, Search } from 'lucide-react'
 import { BSheet } from './ui'
@@ -45,40 +46,14 @@ export const Pattern = ({ bg, sym, children }: { bg: string; sym: string; childr
   )
 }
 const ready: Record<string, string> = docs
-const local = new Set(Object.values(ready))
-const url = (id?: string) => (id ? (local.has(id) ? '/motion/' : '/anim/') + id + '.webp' : '')
 const save = (navigator as Navigator & { connection?: { saveData: boolean } }).connection?.saveData
-const useAnim = (src: string) => {
-  const reduce = useReducedMotion(),
-    enabled = useMS(s => s.anim)
-  const [img, set] = useState('')
-  useEffect(() => {
-    if (!enabled || !src || reduce || save) return
-    const im = new Image()
-    const tm = window.setTimeout(
-      () => {
-        im.onload = () => set(src)
-        im.src = src
-      },
-      src.startsWith('/motion/') ? 0 : 180
-    )
-    return () => {
-      clearTimeout(tm)
-      im.onload = null
-    }
-  }, [src, reduce, enabled])
-  return enabled && !reduce && img === src ? img : ''
-}
-const Tile = ({ id, style }: { id?: string; style: ReturnType<typeof sprite> }) => {
-  const ref = useRef<HTMLSpanElement>(null)
-  const visible = useInView(ref)
-  const anim = useAnim(visible ? url(id) : '')
-  return (
-    <span className="swatch" style={anim ? undefined : style} ref={ref}>
-      {anim && <img width="84" height="84" src={anim} alt="" />}
-    </span>
-  )
-}
+const Tile = ({ id, style }: { id?: string; style: ReturnType<typeof sprite> }) => (
+  <span className="swatch">
+    <Live key={id} id={id} size="tile" label="">
+      <span className="poster" style={style} />
+    </Live>
+  </span>
+)
 export const GiftArt = ({
   it,
   children,
@@ -94,16 +69,33 @@ export const GiftArt = ({
   const model = it.attr[0]?.[0],
     bg = it.attr[1]?.[0]
   const docId = ready[it.cId + ':' + model]
-  const play = visible && active && !!colors[bg] && !save
+  const reduce = useReducedMotion()
+  const play = !reduce && visible && active && !!colors[bg] && !save
   const { data } = useQuery({ ...catalog, enabled: play && !docId && !!model })
-  const src = url(docId ?? data?.find(g => norm(g.id) === norm(it.cId))?.models.find(m => m[0] === model)?.[2])
-  const anim = useAnim(play ? src : '')
-  const pattern = colors[bg] && (anim || it.img.startsWith('data:') || it.img.startsWith('/gifts/cards/'))
+  const id = docId ?? data?.find(g => norm(g.id) === norm(it.cId))?.models.find(m => m[0] === model)?.[2]
+  const cover = !it.img.startsWith('data:') && !it.img.startsWith('/gifts/cards/')
+  const pattern = colors[bg] && (id || !cover)
   return (
-    <span ref={ref} className={hero ? 'back hero' : 'back'} data-motion={docId && !save ? src : undefined}>
+    <span
+      ref={ref}
+      className={'back' + (hero ? ' hero' : '') + (cover ? ' cover' : '')}
+      data-motion={id}
+      onPointerMove={
+        hero && !reduce
+          ? e => {
+              const el = e.currentTarget
+              const r = el.getBoundingClientRect()
+              el.style.setProperty('--tilt', ((e.clientX - r.left) / r.width - 0.5) * 9 + 'deg')
+            }
+          : undefined
+      }
+      onPointerLeave={hero ? e => e.currentTarget.style.removeProperty('--tilt') : undefined}
+    >
       {pattern ? (
         <Pattern bg={bg} sym={it.attr[2]?.[0]}>
-          {anim ? cloneElement(children, { src: anim }) : children}
+          <Live key={id} id={id} label={model} size={hero ? 'hero' : 'card'}>
+            {children}
+          </Live>
         </Pattern>
       ) : (
         children
@@ -148,7 +140,7 @@ const Builder = ({
     model = g.models[sel[0]],
     bg = g.bg[sel[1]][0],
     sym = g.symbols[sel[2]][0]
-  const anim = useAnim(url(model[2]))
+
   const lots = p.s.items.filter(it => norm(it.cId) === norm(g.id) && it.ls?.status === 'LISTED')
   return (
     <>
@@ -163,11 +155,9 @@ const Builder = ({
       </div>
       <div className="sample">
         <Pattern bg={bg} sym={sym}>
-          {anim ? (
-            <img className="model" src={anim} alt={model[0]} />
-          ) : (
+          <Live key={model[2]} size="model" id={model[2]} label={model[0]}>
             <span className="model" style={sprite(g.id, sel[0], g.models.length, 10)} />
-          )}
+          </Live>
           <span className="legend">
             <b>{model[0]}</b>
             <span>

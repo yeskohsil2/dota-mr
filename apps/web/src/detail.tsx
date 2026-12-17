@@ -153,17 +153,7 @@ export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) =>
     <BSheet full={sheet === 'detail'} title={name(it.cId) + ' #' + it.id.split('-')[1]}>
       {sheet === 'detail' && (
         <GiftArt it={it} hero>
-          <motion.img
-            layoutId={'gift' + it.id}
-            src={it.img}
-            className="hero"
-            onPointerMove={e => {
-              if (matchMedia('(prefers-reduced-motion: no-preference)').matches)
-                e.currentTarget.style.transform =
-                  'perspective(700px) rotateY(' + (e.nativeEvent.offsetX / e.currentTarget.width - 0.5) * 9 + 'deg)'
-            }}
-            onPointerLeave={e => (e.currentTarget.style.transform = '')}
-          />
+          <motion.img layoutId={'gift' + it.id} src={it.img} className="hero" />
         </GiftArt>
       )}
       <div className="row between">

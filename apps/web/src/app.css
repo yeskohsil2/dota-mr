@@ -1280,8 +1280,15 @@ section.stack {
   height: 100%;
   overflow: hidden;
 }
+.back.hero .hero-vector,
+.back.hero img {
+  rotate: y var(--tilt, 0deg);
+
+  transition: rotate 0.16s ease-out;
+}
 .back.hero {
   height: auto;
+  perspective: 700px;
 }
 .pattern {
   display: grid;
@@ -1302,6 +1309,32 @@ section.stack {
   rotate: 20deg;
   opacity: 0.2;
 }
+.swatch {
+  position: relative;
+}
+.vector,
+.poster {
+  display: block;
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+.vector,
+.vector.playing + img,
+.vector.playing + .poster,
+.vector.playing + .model {
+  opacity: 0;
+}
+.vector.playing {
+  opacity: 1;
+}
+.cover .pattern > img:not(.fallback) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pattern > .vector,
 .pattern > img,
 .pattern > .model {
   position: absolute;
@@ -1312,6 +1345,7 @@ section.stack {
   height: 72%;
   background-repeat: no-repeat;
 }
+.pattern > .model-vector,
 .pattern > .model {
   width: auto;
   height: 73%;
