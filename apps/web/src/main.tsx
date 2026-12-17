@@ -1,3 +1,4 @@
+import { Snow } from './snow'
 import { Gate, Law } from './legal'
 import { useBoot } from './boot'
 import { useEffect, useRef, useState, useMemo } from 'react'
@@ -253,20 +254,22 @@ const App = () => {
       {(sheet === 'terms' || sheet === 'privacy') && <Law privacy={sheet === 'privacy'} />}
       {sheet === 'more' && (
         <BSheet title={tr('Другое', 'More')}>
-          <button className="line" onClick={() => nav(2)}>
-            <span className="row">
-              <i className="repo shop" aria-hidden />
-              {tr('Продать', 'Sell')}
-            </span>
-            <ChevronRight />
-          </button>
-          <button className="line" onClick={() => nav(3)}>
-            <span className="row">
-              <i className="repo activity" aria-hidden />
-              {tr('Активность', 'Activity')}
-            </span>
-            <ChevronRight />
-          </button>
+          <div className="actions">
+            <button className="line" onClick={() => nav(2)}>
+              <span className="row">
+                <i className="repo shop" aria-hidden />
+                {tr('Продать', 'Sell')}
+              </span>
+              <ChevronRight />
+            </button>
+            <button className="line" onClick={() => nav(3)}>
+              <span className="row">
+                <i className="repo activity" aria-hidden />
+                {tr('Активность', 'Activity')}
+              </span>
+              <ChevronRight />
+            </button>
+          </div>
         </BSheet>
       )}
       {sheet === 'receive' && (
@@ -299,6 +302,7 @@ if (!demo) {
 createRoot(document.getElementById('root')!).render(
   <MotionConfig reducedMotion="user">
     <QueryClientProvider client={q}>
+      <Snow />
       <Gate>
         <TonConnectUIProvider manifestUrl={location.origin + '/tonconnect-manifest.json'}>
           <App />

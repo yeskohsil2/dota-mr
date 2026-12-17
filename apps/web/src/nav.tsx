@@ -41,10 +41,11 @@ export const NBar = ({ hide, badges, u }: { hide: boolean; badges: number[]; u: 
     scale(1)
   }
   const near = (n: number) => Math.max(0, Math.min(2, Math.round(n / w)))
+  const snow = useMS(s => s.snow)
   const hidden = hide && !drag
   return (
     <motion.div
-      className="dock"
+      className={snow ? 'dock winter' : 'dock'}
       aria-label="Навигация"
       initial={false}
       style={{ pointerEvents: hidden ? 'none' : 'auto' }}

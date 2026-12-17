@@ -15,6 +15,7 @@ type MS = {
   sel: string[]
   lng: string
   hpt: boolean
+  snow: boolean
   anim: boolean
 }
 export const useMS = create<MS>(() => ({
@@ -25,6 +26,7 @@ export const useMS = create<MS>(() => ({
     col: '',
     sel: [],
     lng: localStorage.lng ?? 'ru',
+    snow: localStorage.snow !== 'off',
     anim: localStorage.anim !== 'off',
     hpt: localStorage.hpt !== 'off'
   })),

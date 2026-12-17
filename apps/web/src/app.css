@@ -717,8 +717,8 @@ button.chosen {
 .veil {
   position: fixed;
   inset: 0;
-  background: #0009;
-  backdrop-filter: blur(8px);
+  background: #000a;
+  backdrop-filter: blur(9px) saturate(85%);
   display: flex;
   justify-content: center;
   align-items: end;
@@ -728,12 +728,19 @@ button.chosen {
 .sheet {
   outline: none;
   max-height: 90%;
-  padding: 8px 20px calc(24px + var(--safe));
+  padding: 0 18px calc(20px + var(--safe));
   width: min(100%, 520px);
   overflow: auto;
   scrollbar-width: none;
   border-radius: 32px 32px 0 0;
-  background: #151517f7;
+  background: #141417f7;
+  border: 1px solid #ffffff24;
+  box-shadow:
+    inset 0 1px #ffffff29,
+    0 -12px 70px #0009;
+  overscroll-behavior: contain;
+  scroll-padding-top: 88px;
+  isolation: isolate;
 }
 .sheet > * {
   flex-shrink: 0;
@@ -748,7 +755,7 @@ button.chosen {
 .handle {
   touch-action: none;
   cursor: grab;
-  padding: 5px;
+  padding: 10px 5px;
 }
 .handle i {
   display: block;
@@ -1562,4 +1569,165 @@ section.stack {
   width: 100%;
   height: auto;
   display: block;
+}
+
+.snowfall {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+}
+.consent {
+  position: relative;
+}
+.winter::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--size) * -0.216) 0 auto;
+  height: calc(var(--size) * 0.434);
+  pointer-events: none;
+  background: url('/drift.svg') center/100% 100% no-repeat;
+  filter: drop-shadow(0 2px 2px #0006);
+}
+.winter .nav,
+.winter .orb {
+  background: linear-gradient(180deg, #ffffff0e, transparent 65%), #131419ef;
+  border-color: #ffffff2a;
+  box-shadow:
+    inset 0 1px #ffffff2b,
+    0 8px 26px #0009;
+}
+.winter .slider {
+  background: linear-gradient(#ffffff20, #ffffff0e);
+  box-shadow:
+    inset 0 1px #ffffff2b,
+    inset 0 -1px #ffffff10,
+    0 3px 10px #0005;
+}
+.sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  margin: 0 -18px;
+  padding: 0 18px 14px;
+  background: linear-gradient(#ffffff09, transparent), #17171a;
+  border-bottom: 1px solid #ffffff10;
+}
+.sheet-head h2 {
+  font-size: clamp(18px, 5.3vw, 22px);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+.sheet-head .round {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  background: #ffffff0d;
+  border: 1px solid #ffffff16;
+}
+.sheet-head .round:focus-visible,
+.actions button:focus-visible {
+  outline: 2px solid white;
+}
+.sheet .sticky {
+  bottom: calc(-20px - var(--safe));
+  z-index: 2;
+  background: #141417;
+  box-shadow: 0 -12px 18px #141417;
+}
+.sheet .actions {
+  display: grid;
+  gap: 10px;
+}
+.actions .line,
+.receipt,
+.summary {
+  border-radius: 20px;
+  background: #ffffff0a;
+  border: 1px solid #ffffff12;
+  padding: 12px 14px;
+}
+.actions .line {
+  font-size: 16px;
+  font-weight: 600;
+}
+.actions .row,
+.receipt {
+  gap: 14px;
+}
+.actions .line > svg {
+  width: 18px;
+  color: var(--text-2);
+}
+.actions .repo {
+  width: 26px;
+  height: 26px;
+  margin: 7px;
+  position: relative;
+}
+.actions .row {
+  position: relative;
+}
+.actions .row::before {
+  content: '';
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  background: linear-gradient(#ffffff12, #ffffff09);
+  box-shadow: inset 0 1px #ffffff14;
+  border-radius: 14px;
+}
+.receipt .thumb {
+  width: 62px;
+  height: 62px;
+  object-fit: cover;
+  border-radius: 16px;
+}
+.receipt h3 {
+  font-size: 19px;
+  letter-spacing: -0.02em;
+  margin-bottom: 3px;
+}
+.summary {
+  padding: 2px 14px;
+}
+.summary .line {
+  color: var(--text-2);
+  font-size: 14px;
+  min-height: 50px;
+}
+.summary .money {
+  color: white;
+  font-size: 16px;
+}
+.summary .line:last-child {
+  border: 0;
+  color: white;
+  font-weight: 600;
+}
+.sheet .swipe {
+  flex-shrink: 0;
+}
+@media (min-width: 700px) {
+  .veil {
+    align-items: center;
+    padding: calc(16px + var(--top)) 16px calc(16px + var(--safe));
+  }
+  .sheet {
+    border-radius: 30px;
+  }
+  .sheet.full {
+    height: min(850px, 100%);
+  }
+}
+@media (max-height: 610px) {
+  .sheet-head {
+    padding-bottom: 8px;
+  }
+  .sheet-head .handle {
+    padding: 6px;
+  }
 }

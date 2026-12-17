@@ -36,18 +36,23 @@ export const Detail = ({ it, p }: { it: It; p: Props }) => {
   if (sheet === 'buy' && l)
     return (
       <BSheet title="Подтверждение покупки">
-        <div className="row">
-          <img className="thumb" src={it.img} />
-          <h3>
-            {name(it.cId)} #{it.id.split('-')[1]}
-          </h3>
-        </div>
-        {['Цена', 'Комиссия продавца ' + bp / 100 + '%', 'Баланс до', 'Баланс после'].map((a, i) => (
-          <div className="line" key={a}>
-            {a}
-            <Money amt={[pr, fee, bal, bal - pr][i]} cur={cur} />
+        <div className="receipt row">
+          <img className="thumb" src={it.img} alt="" />
+          <div>
+            <h3>{name(it.cId)}</h3>
+            <small>
+              #{it.id.split('-')[1]} · {it.attr[0]?.[0]}
+            </small>
           </div>
-        ))}
+        </div>
+        <div className="summary">
+          {['Цена', 'Комиссия продавца ' + bp / 100 + '%', 'Баланс до', 'Баланс после'].map((a, i) => (
+            <div className="line" key={a}>
+              {a}
+              <Money amt={[pr, fee, bal, bal - pr][i]} cur={cur} />
+            </div>
+          ))}
+        </div>
         <small>
           {demo ? 'Демо · реальные средства не списываются' : 'Комиссия уже включена в цену. Бронь действует две минуты.'}
         </small>

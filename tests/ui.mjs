@@ -29,9 +29,9 @@ const slide = async () => {
   await p.waitForTimeout(750)
 }
 await p.locator('.buy').first().click()
-await p.waitForTimeout(600)
+await p.locator('.sheet .swipe button').click({trial:true})
 await slide()
-assert.equal(await p.locator('.sheet').count(), 0)
+await p.locator('.sheet').waitFor({state:'detached'})
 await p.getByRole('tab', { name: 'Инвентарь' }).click()
 await p.waitForTimeout(550)
 assert.equal(await p.locator('.card').count(), 5)

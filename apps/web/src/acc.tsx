@@ -137,7 +137,7 @@ export const useProof = () => {
 export const Acc = ({ p }: { p: Props }) => {
   const { s } = p,
     { u } = s,
-    { hpt, lng, anim } = useMS(),
+    { hpt, lng, anim, snow } = useMS(),
     hist = s.hist.filter(v => [v.buyer, v.seller].includes(u.id))
   const [ui] = useTonConnectUI()
   return (
@@ -238,6 +238,18 @@ export const Acc = ({ p }: { p: Props }) => {
       >
         {tr('Анимация NFT', 'Animated NFTs')}
         <b>{anim ? 'Вкл' : 'Выкл'}</b>
+      </button>
+      <button
+        className="line"
+        role="switch"
+        aria-checked={snow}
+        onClick={() => {
+          localStorage.snow = snow ? 'off' : 'on'
+          set({ snow: !snow })
+        }}
+      >
+        {tr('Снег', 'Snow')}
+        <b>{snow ? 'Вкл' : 'Выкл'}</b>
       </button>
       {s.adm && (
         <button className="line" onClick={() => open('adm')}>

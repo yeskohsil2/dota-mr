@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
+import { motion, useReducedMotion, useDragControls } from 'framer-motion'
 import { LockKeyhole, ArrowRight, Box, X, Star } from 'lucide-react'
 import { unit, type Snap } from '@/idx'
 import { open, hpt, fmt, tr } from './data'
@@ -47,49 +47,77 @@ export const Empty = ({ title, action, cb }: { title: string; action: string; cb
   </div>
 )
 export const BSheet = ({ children, full = false, title }: { children: ReactNode; full?: boolean; title: string }) => {
-  const ref = useRef<HTMLDivElement>(null)
+  const ref = useRef<HTMLDivElement>(null),
+    controls = useDragControls(),
+    reduce = useReducedMotion()
   useEffect(() => {
+    const prev = document.activeElement
     const f = (e: KeyboardEvent) => {
       if (e.key === 'Escape') open()
+      if (e.key !== 'Tab' || !ref.current) return
+      const list = Array.from(
+        ref.current.querySelectorAll<HTMLElement>(
+          'button:enabled,a[href],input:enabled,select:enabled,textarea:enabled,[tabindex="0"]'
+        )
+      ).filter(el => el.getClientRects().length)
+      const first = list[0],
+        last = list.at(-1)
+      if (document.activeElement === ref.current || document.activeElement === (e.shiftKey ? first : last)) {
+        e.preventDefault()
+        ;(e.shiftKey ? last : first)?.focus()
+      }
     }
     document.addEventListener('keydown', f)
-    ref.current?.focus()
-    return () => document.removeEventListener('keydown', f)
+    ref.current?.focus({ preventScroll: true })
+    return () => {
+      document.removeEventListener('keydown', f)
+      if (prev instanceof HTMLElement && prev.isConnected) prev.focus({ preventScroll: true })
+    }
   }, [])
   return (
-    <div className="veil" onClick={() => open()}>
+    <motion.div
+      className="veil"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.16 }}
+      onClick={e => {
+        if (e.target === e.currentTarget) open()
+      }}
+    >
       <motion.div
         ref={ref}
         tabIndex={-1}
         role="dialog"
         aria-modal
         aria-label={title}
-        onClick={e => e.stopPropagation()}
         className={'sheet glass l2 ' + (full ? 'full' : '')}
-        initial={{ y: '60%' }}
+        initial={{ y: reduce ? 0 : '36%' }}
         animate={{ y: 0 }}
-        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+        transition={{ type: 'spring', stiffness: 380, damping: 34 }}
+        drag="y"
+        dragListener={false}
+        dragControls={controls}
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0.03, bottom: 0.66 }}
+        dragMomentum={false}
+        onDragEnd={(_, v) => {
+          if (v.offset.y > 85 || (v.offset.y > 20 && v.velocity.y > 600)) open()
+        }}
       >
-        <motion.div
-          drag="y"
-          dragConstraints={{ top: 0, bottom: 0 }}
-          dragElastic={{ top: 0.05, bottom: 0.6 }}
-          onDragEnd={(_, v) => {
-            if (v.offset.y > 70 || v.velocity.y > 600) open()
-          }}
-          className="handle"
-        >
-          <i />
-        </motion.div>
-        <div className="row between">
-          <h2>{title}</h2>
-          <button className="round" aria-label="Закрыть" onClick={() => open()}>
-            <X />
-          </button>
+        <div className="sheet-head">
+          <div className="handle" onPointerDown={e => controls.start(e)}>
+            <i />
+          </div>
+          <div className="row between">
+            <h2>{title}</h2>
+            <button className="round" aria-label="Закрыть" onClick={() => open()}>
+              <X size={19} />
+            </button>
+          </div>
         </div>
         {children}
       </motion.div>
-    </div>
+    </motion.div>
   )
 }
 export const Swipe = ({
