@@ -1,3 +1,4 @@
+import { ChatGate } from './chat'
 import { GiftArt } from './cat'
 import { useState } from 'react'
 import { motion } from 'framer-motion'
@@ -127,28 +128,30 @@ export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) =>
         <h2>
           {name(it.cId)} #{it.id.split('-')[1]}
         </h2>
-        <p>Подарок будет отправлен в ваш Telegram. {free ? 'Вывод бесплатный.' : `Стоимость вывода — ${WD_ST} Stars.`}</p>
-        {it.status === 'PENDING' ? (
-          <>
-            <progress max={steps.length} value={idx + 1} />
-            {steps.map((a, i) => (
-              <div key={a} className={'row ' + (idx >= i ? 'up' : '')}>
-                {idx >= i && <Check />}
-                {a}
-              </div>
-            ))}
-            {idx < 0 && (
-              <small>
-                {wd?.status === 'PENDING' ? 'Ожидается оплата. Неоплаченная заявка истекает через 30 минут.' : wd?.status}
-              </small>
-            )}
-          </>
-        ) : (
-          <button disabled={demo} className="btn" onClick={() => act('wd', [it.id], { freeWd: s.freeWd })}>
-            {!free && <Star size={18} />}
-            {demo ? 'Вывод доступен в Telegram' : free ? 'Вывести бесплатно' : `Оплатить ${WD_ST} Stars`}
-          </button>
-        )}
+        <ChatGate vault={s.vault} skip={it.status === 'PENDING' || demo}>
+          <p>Подарок будет отправлен в ваш Telegram. {free ? 'Вывод бесплатный.' : `Стоимость вывода — ${WD_ST} Stars.`}</p>
+          {it.status === 'PENDING' ? (
+            <>
+              <progress max={steps.length} value={idx + 1} />
+              {steps.map((a, i) => (
+                <div key={a} className={'row ' + (idx >= i ? 'up' : '')}>
+                  {idx >= i && <Check />}
+                  {a}
+                </div>
+              ))}
+              {idx < 0 && (
+                <small>
+                  {wd?.status === 'PENDING' ? 'Ожидается оплата. Неоплаченная заявка истекает через 30 минут.' : wd?.status}
+                </small>
+              )}
+            </>
+          ) : (
+            <button disabled={demo} className="btn" onClick={() => act('wd', [it.id], { freeWd: s.freeWd })}>
+              {!free && <Star size={18} />}
+              {demo ? 'Вывод доступен в Telegram' : free ? 'Вывести бесплатно' : `Оплатить ${WD_ST} Stars`}
+            </button>
+          )}
+        </ChatGate>
       </BSheet>
     )
   }

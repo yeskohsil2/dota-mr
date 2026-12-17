@@ -1,0 +1,64 @@
+import { chromium } from 'playwright-core'
+import { strict as assert } from 'node:assert'
+const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] })
+try {
+  const p = await browser.newPage({ viewport: { width: 360, height: 800 } })
+  p.setDefaultTimeout(6500)
+  const at = new Date().toISOString()
+  const snap = {
+    u: { id: '12345', name: 'Test', ntf: true, at },
+    items: [
+      { id: 'BerryBox-321', img: '/BerryBox-321.webp', cId: 'BerryBox', ownerId: '12345', status: 'HELD', at, attr: [] }
+    ],
+    fav: [],
+    hist: [],
+    ops: [],
+    dep: [],
+    off: [],
+    wd: [],
+    bal: { TON: '0', XTR: '0' },
+    bp: 500,
+    rate: 180,
+    usd: 3,
+    vault: 'TestVault',
+    freeWd: true
+  }
+  const responses = [false, true, null, false, true]
+  let acts = 0
+  await p.route('**/*', async r => {
+    const u = new URL(r.request().url())
+    if (u.hostname !== '127.0.0.1') return r.abort()
+    if (!u.pathname.startsWith('/api/')) return r.continue()
+    const op = u.pathname.slice(5)
+    if (op === 'act') acts++
+    if (op === 'chat') {
+      await new Promise(resolve => setTimeout(resolve, 400))
+      const found = responses.shift()
+      return r.fulfill({ status: found === null ? 503 : 200, json: { found } })
+    }
+    return r.fulfill({ json: op === 'auth' ? { token: 'test', accepted: true } : op === 'snap' ? snap : {} })
+  })
+  await p.goto('http://127.0.0.1:5187/#tgWebAppData=auth_date%3D1&tgWebAppVersion=7.10')
+  const click = name => p.getByRole('button', { name, exact: true }).first().click()
+  await p.getByRole('tab', { name: 'Инвентарь' }).click()
+  await click('Внести NFT')
+  await p.getByText('Проверяем чат', { exact: false }).waitFor()
+  const link = p.getByRole('link', { name: 'Открыть чат' })
+  await link.waitFor()
+  assert.equal(await link.getAttribute('href'), 'https://t.me/TestVault')
+  await click('Проверить ещё раз')
+  await p.getByText('Передайте коллекционный', { exact: false }).waitFor()
+  await p.keyboard.press('Escape')
+  await p.getByRole('dialog').waitFor({ state: 'detached' })
+  await click('Вывести бесплатно')
+  await p.getByText('Не удалось проверить чат', { exact: false }).waitFor()
+  await click('Проверить ещё раз')
+  await link.waitFor()
+  await click('Проверить ещё раз')
+  await p.getByRole('dialog').getByRole('button', { name: 'Вывести бесплатно' }).waitFor()
+  assert.equal(acts, 0)
+  assert.equal(responses.length, 0)
+  console.log('chat UI ok')
+} finally {
+  await browser.close()
+}

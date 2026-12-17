@@ -1,6 +1,7 @@
 import { TelegramClient, Api } from 'telegram'
 import { StringSession } from 'telegram/sessions/index.js'
 import { LogLevel } from 'telegram/extensions/Logger.js'
+import { chatPeer } from './chat'
 import { Worker } from 'bullmq'
 import { z } from 'zod'
 import { db, rd, connection, run, live, ok } from '../api/db'
@@ -26,6 +27,18 @@ const start = async () => {
   ok(await cl.isUserAuthorized())
   const me = await cl.getMe()
   ok(!me.bot && me.username?.toLowerCase() === cfg.VAULT.toLowerCase(), 'Проверьте VAULT и SESSION_STRING')
+  const peer = chatPeer(cl)
+  const chat = new Worker<{ uId: string; vault: string }, boolean>(
+    'chat',
+    async job => {
+      if (Date.now() - job.timestamp > 8000 || job.data.vault !== cfg.VAULT) throw Error('Expired')
+      return !!(await peer(job.data.uId).catch(() => {
+        throw Error('Chat unavailable')
+      }))
+    },
+    { connection, concurrency: 3, limiter: { max: 6, duration: 1000 } }
+  )
+  chat.on('error', () => console.error('Chat queue unavailable'))
   const sync = async () => {
     if (!cl.connected) await cl.connect()
     let offset = ''
@@ -86,7 +99,7 @@ const start = async () => {
       ok(it.msg)
       let sending = false
       try {
-        const toId = await cl.getInputEntity(w.uId)
+        const toId = await peer(w.uId)
         ok(toId instanceof Api.InputPeerUser && toId.userId.toString() === w.uId)
         const stargift = new Api.InputSavedStarGiftUser({ msgId: it.msg })
         const info = await cl.invoke(new Api.payments.GetSavedStarGift({ stargift: [stargift] }))

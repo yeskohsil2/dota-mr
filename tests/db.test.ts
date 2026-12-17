@@ -1,5 +1,6 @@
 import { expect, it, describe, afterAll, vi } from 'vitest'
 import { randomUUID } from 'node:crypto'
+import type { Transformer } from 'grammy'
 import type { Cmd } from '../packages/shared/idx'
 describe.skipIf(!process.env.TEST_DB)('PostgreSQL', async () => {
   if (!process.env.TEST_DB) return
@@ -114,6 +115,24 @@ describe.skipIf(!process.env.TEST_DB)('PostgreSQL', async () => {
     const headers = { authorization: 'Bearer ' + auth, origin: 'https://localhost' }
     const { cfg } = await import('../apps/api/cfg')
     const { bot, dispatch, hPay, failFree, claimWd } = await import('../apps/bot/idx')
+    const { Worker } = await import('bullmq')
+    const { connection } = await import('../apps/api/db')
+    let found: boolean | null = false
+    const worker = new Worker<{ uId: string; vault: string }, boolean>(
+      'chat',
+      async job => {
+        if (job.data.uId !== sub || job.data.vault !== cfg.VAULT || found === null) throw Error('unavailable')
+        return found
+      },
+      { connection }
+    )
+    const calls: { method: string; payload: unknown }[] = []
+    bot.botInfo = { id: 111, first_name: 'Test', is_bot: true, username: 'TestBot' } as typeof bot.botInfo
+    bot.api.config.use((async (_, method, payload) => {
+      calls.push({ method, payload })
+      return { ok: true, result: true }
+    }) as Transformer)
+    const check = () => app.inject({ url: '/api/chat', method: 'POST', headers, payload: { uId: '1' } })
     const link = vi.spyOn(bot.api, 'createInvoiceLink').mockResolvedValue('https://t.me/test')
     const gift = randomUUID()
     const wd = { ...d('wd', gift), freeWd: true }
@@ -121,6 +140,36 @@ describe.skipIf(!process.env.TEST_DB)('PostgreSQL', async () => {
     try {
       await db.user.create({ data: { id: sub, name: 'test' } })
       await db.nft.create({ data: { id: gift, ownerId: sub, cId: 'test', attr: [], img: 'a' } })
+      expect((await app.inject({ url: '/api/chat', method: 'POST', payload: {} })).statusCode).toBe(401)
+      expect((await check()).json()).toEqual({ found: false })
+      expect((await check()).json()).toEqual({ found: false })
+      await vi.waitFor(() => expect(calls).toHaveLength(1))
+      expect(calls[0]).toMatchObject({
+        method: 'sendMessage',
+        payload: {
+          chat_id: sub,
+          text: expect.stringContaining('@' + cfg.VAULT),
+          reply_markup: { inline_keyboard: [[{ url: 'https://t.me/' + cfg.VAULT }], [{ callback_data: 'chat' }]] }
+        }
+      })
+      expect((await send()).json().error).toContain('чат')
+      expect(await db.withdrawal.count({ where: { id: wd.key } })).toBe(0)
+      found = null
+      expect((await check()).statusCode).toBe(503)
+      found = true
+      const from = { id: Number(sub), is_bot: false, first_name: 'Tester' }
+      await bot.handleUpdate({
+        update_id: 1,
+        callback_query: {
+          id: '1',
+          chat_instance: 'abc',
+          data: 'chat',
+          from,
+          message: { date: 1, message_id: 1, chat: { type: 'private', first_name: from.first_name, id: from.id } }
+        }
+      })
+      expect(calls.map(v => v.method)).toEqual(['sendMessage', 'answerCallbackQuery', 'editMessageText'])
+      expect((await check()).json()).toEqual({ found: true })
       expect((await send()).statusCode).toBe(409)
       cfg.FREE_WITHDRAW = true
       expect((await app.inject({ url: '/api/snap', headers })).json().freeWd).toBe(true)
@@ -184,6 +233,7 @@ describe.skipIf(!process.env.TEST_DB)('PostgreSQL', async () => {
       expect((await app.inject({ url: '/api/nonce', headers })).statusCode).toBe(429)
     } finally {
       cfg.FREE_WITHDRAW = false
+      await worker.close()
       link.mockRestore()
       await app.close()
     }
@@ -233,6 +283,8 @@ describe.skipIf(!process.env.TEST_DB)('PostgreSQL', async () => {
     expect(lines.reduce((a, v) => a + v.amt, 0n)).toBe(0n)
     expect(lines.find(v => v.uId === '$fees')?.amt).toBe(50n)
     await expect(act(seller, d('wd', nId))).rejects.toThrow()
+    const { chatKey } = await import('../apps/api/chat')
+    await rd.set(chatKey(id), '1', 'EX', 180)
     const wd = d('wd', nId)
     await act(id, wd)
     await act(id, wd)

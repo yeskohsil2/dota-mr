@@ -53,9 +53,10 @@ export const err = (e: unknown) => {
 let token = '',
   renew = 0
 export const liveToken = () => token
-export const api = async <T>(path: string, d?: unknown): Promise<T> => {
+export const api = async <T>(path: string, d?: unknown, signal?: AbortSignal): Promise<T> => {
   const sent = token
   const r = await fetch('/api/' + path, {
+    signal,
     method: d === undefined ? 'GET' : 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
     body: JSON.stringify(d)

@@ -1,6 +1,7 @@
 import { Bot, InlineKeyboard, GrammyError } from 'grammy'
+import { checkChat, chatKey } from '../api/chat'
 import { cfg } from '../api/cfg'
-import { db, live, lock, ok, run, jobs, post } from '../api/db'
+import { db, rd, live, lock, ok, run, jobs, post } from '../api/db'
 import { WD_ST } from '@/idx'
 export const bot = new Bot(cfg.BOT_TOKEN)
 export const notify = async (uId: string, msg: string) => {
@@ -9,6 +10,34 @@ export const notify = async (uId: string, msg: string) => {
 bot.command('start', ctx =>
   ctx.reply('Dota Market', { reply_markup: new InlineKeyboard().webApp('Открыть маркет', cfg.WEB_URL) })
 )
+export const promptChat = async (uId: string) => {
+  const key = chatKey(uId) + ':prompt'
+  if (!(await rd.set(key, '1', 'EX', 300, 'NX'))) return
+  const keyboard = new InlineKeyboard()
+    .url('Открыть чат', 'https://t.me/' + cfg.VAULT)
+    .row()
+    .text('Проверить ещё раз', 'chat')
+  await bot.api.sendMessage(
+    uId,
+    'Отправьте любое сообщение в чат с @' + cfg.VAULT + ', затем нажмите «Проверить ещё раз».',
+    { reply_markup: keyboard }
+  )
+}
+bot.callbackQuery('chat', async ctx => {
+  if (ctx.chat?.type !== 'private' || ctx.chat.id !== ctx.from.id) return ctx.answerCallbackQuery()
+  const uId = String(ctx.from.id)
+  if (!(await rd.set(chatKey(uId) + ':retry', '1', 'EX', 3, 'NX')))
+    return ctx.answerCallbackQuery('Подождите несколько секунд')
+  const found = await checkChat(uId).catch(() => null)
+  if (found === null) return ctx.answerCallbackQuery({ text: 'Telegram не отвечает. Попробуйте позже.', show_alert: true })
+  if (!found) return ctx.answerCallbackQuery({ text: 'Чат не найден. Отправьте сообщение @' + cfg.VAULT, show_alert: true })
+  await ctx.answerCallbackQuery('Чат найден')
+  await run(
+    ctx.editMessageText('Чат с @' + cfg.VAULT + ' найден. Вернитесь в маркет и продолжите операцию.', {
+      reply_markup: new InlineKeyboard().webApp('Открыть маркет', cfg.WEB_URL)
+    })
+  )
+})
 export const invoice = async (id: string, uId: string) => {
   const w = await db.withdrawal.findUnique({ where: { id, uId, free: false, status: 'PENDING' } })
   const dep = await db.deposit.findFirst({ where: { id, uId, address: 'XTR', hash: null } })
@@ -62,7 +91,14 @@ bot.on('message:successful_payment', async ctx => {
 })
 export const claimWd = async (id: string) => {
   const r = await db.withdrawal.updateMany({
-    where: { id, status: 'QUEUED', OR: [{ free: true, charge: null }, { free: false, charge: { not: null } }] },
+    where: {
+      id,
+      status: 'QUEUED',
+      OR: [
+        { free: true, charge: null },
+        { free: false, charge: { not: null } }
+      ]
+    },
     data: { status: 'SENDING' }
   })
   return r.count === 1

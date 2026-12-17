@@ -14,6 +14,7 @@ import { Money, BSheet } from './ui'
 import { WalletBtn, Acc, Funds, Inventory, Activity, useProof } from './acc'
 import { NBar } from './nav'
 import { Mkt, NCard } from './mkt'
+import { ChatGate } from './chat'
 import { Detail } from './detail'
 import { Adm } from './adm'
 import '@fontsource-variable/inter'
@@ -304,12 +305,12 @@ const App = () => {
             {demo ? (
               <p>Для передачи подарка откройте маркет в Telegram.</p>
             ) : (
-              <>
+              <ChatGate vault={s.vault}>
                 <p>Передайте коллекционный подарок со своего аккаунта на @{s.vault}. Проверьте имя получателя в Telegram.</p>
                 <a className="btn" href={'https://t.me/' + s.vault}>
                   Открыть аккаунт
                 </a>
-              </>
+              </ChatGate>
             )}
           </BSheet>
         )}

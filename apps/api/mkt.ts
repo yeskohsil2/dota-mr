@@ -1,4 +1,5 @@
-import { db, ok, lock, bal, post, live } from './db'
+import { chatKey } from './chat'
+import { rd, db, ok, lock, bal, post, live } from './db'
 import { isDeepStrictEqual } from 'node:util'
 import { cfg } from './cfg'
 import { split, type Cmd } from '@/idx'
@@ -14,6 +15,7 @@ export const act = async (uId: string, d: Cmd) => {
       ok(prev.uId === uId && prev.op === op && isDeepStrictEqual(prev.body, d))
       return false
     }
+    if (op === 'wd') ok(await rd.exists(chatKey(uId)), 'Сначала проверьте чат с @' + cfg.VAULT)
     await t.order.create({ data: { id: key, uId, op, body: d } })
     await lock(t, uId)
     const available = async () => {

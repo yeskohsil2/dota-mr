@@ -16,7 +16,8 @@ import { db, rd, bal, run } from './db'
 import { act } from './mkt'
 import { vInit } from './auth'
 import { nonce, verify, tonBal } from './ton'
-import { bot, invoice, notify } from '../bot/idx'
+import { checkChat, closeChat } from './chat'
+import { bot, invoice, notify, promptChat } from '../bot/idx'
 import type { Update } from 'grammy/types'
 export const app = Fastify({ bodyLimit: 65536, requestTimeout: 15000, trustProxy: cfg.TRUST_PROXY ?? false })
 const zip = promisify(gzip)
@@ -162,6 +163,13 @@ await app.register(
       const { sub, start } = sessionCheck(req.user)
       return session(sub, true, start)
     })
+    api.post('/chat', async (req, res) => {
+      const { sub } = sessionCheck(req.user)
+      const found = await checkChat(sub).catch(() => null)
+      if (found === null) return res.code(503).send({ error: 'Проверка чата временно недоступна' })
+      if (!found) void run(promptChat(sub))
+      return { found }
+    })
     api.post('/act', async req => {
       const uId = (req.user as { sub: string }).sub,
         d = cmd.parse(req.body)
@@ -259,4 +267,5 @@ await app.register(
 )
 app.addHook('onClose', async () => {
   sub.disconnect()
+  await closeChat()
 })
