@@ -24,6 +24,8 @@ cl.setLogLevel(LogLevel.NONE)
 const start = async () => {
   await cl.connect()
   ok(await cl.isUserAuthorized())
+  const me = await cl.getMe()
+  ok(!me.bot && me.username?.toLowerCase() === cfg.VAULT.toLowerCase(), 'Проверьте VAULT и SESSION_STRING')
   const sync = async () => {
     if (!cl.connected) await cl.connect()
     let offset = ''

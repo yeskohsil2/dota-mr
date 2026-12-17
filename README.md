@@ -2,6 +2,28 @@
 
 Node 24, PostgreSQL 16, Redis 7. React Mini App → Fastify → Prisma. grammY работает внутри API. GramJS и BullMQ работают в отдельном процессе.
 
+## Быстрый старт
+
+Для сервера нужны Python 3.10+, Node 24, Docker с Compose v2 и HTTPS-домен. Команды выполняйте в корне проекта на доверенном сервере. Пакеты pip не требуются.
+
+```sh
+npm ci
+python3 start.py init
+nano .env
+python3 get_ss.py
+python3 start.py check
+python3 start.py up
+python3 start.py status
+```
+
+`init` создаёт .env с правами 600, паролем PostgreSQL и двумя разными ключами. Повторный запуск сохраняет заполненные значения. Укажите WEB_URL, ADM, BOT_NAME, BOT_TOKEN, SUPPORT, VAULT, TON_ADDRESS, TON_KEY и проверьте курсы. Используйте username без @. Подробности ниже.
+
+`get_ss.py` запросит недостающие API_ID и API_HASH с [my.telegram.org](https://my.telegram.org/apps), телефон своего VAULT, код Telegram и пароль 2FA при необходимости. Ввод секретов скрыт. Скрипт использует GramJS из npm, проверяет username и записывает SESSION_STRING прямо в .env. Сессия даёт доступ к аккаунту. Не отправляйте файл и не публикуйте вывод `docker compose config` с раскрытыми значениями.
+
+Для смены сессии остановите сервисы командой `python3 start.py stop`, проверьте VAULT, выполните `python3 get_ss.py --replace` и `python3 start.py up`. Старый сеанс отзовите в «Устройствах» Telegram. Перезапись файла его не отзывает.
+
+`check` проверяет формат настроек штатного Compose без входа в Telegram. `up` собирает образ, запускает сервисы и ждёт ответа /health с ub=true. `restart` пересоздаёт API и юзербота после изменения .env без сборки. `stop` сохраняет базы и тома. Для демо после npm ci выполните `python3 start.py demo`.
+
 ## Витрина без переводов
 
 ```sh
@@ -34,6 +56,7 @@ npm run dev
 Результаты и команды для повторного замера собраны в [BENCH.md](BENCH.md).
 
 ```sh
+python3 tests/test_start.py
 npm run lint
 npm run build
 npm test

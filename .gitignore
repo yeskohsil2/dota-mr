@@ -5,3 +5,5 @@ dist
 .tgs/
 .webp/
 __pycache__/
+
+.dm-env-*
