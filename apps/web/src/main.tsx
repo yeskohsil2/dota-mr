@@ -8,7 +8,7 @@ import { Toaster } from '@yusufceng1z/ding-react'
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion'
 import { ChevronUp, ChevronDown, Plus, RotateCw, ChevronRight } from 'lucide-react'
 import { useMS, q, tg, demo, refresh, snap, stats, open, name, fmt, hpt, nav, tr, type St } from './data'
-import { Money, BSheet } from './ui'
+import { Money, BSheet, Swipe } from './ui'
 import { WalletBtn, Acc, Funds, Inventory, Activity, useProof } from './acc'
 import { NBar } from './nav'
 import { Mkt, NCard } from './mkt'
@@ -202,7 +202,7 @@ const App = () => {
                     <Money amt={s.bal.XTR} cur="XTR" />
                   </div>
                   <div className="row">
-                    <button className="btn" onClick={() => open('dep')}>
+                    <button className="btn alt" onClick={() => open('dep')}>
                       {tr('Пополнить', 'Deposit')}
                     </button>
                     <button className="btn alt" onClick={() => nav(1)}>
@@ -210,6 +210,7 @@ const App = () => {
                     </button>
                   </div>
                 </div>
+                <Swipe label={tr('Свайп в маркет', 'Swipe to market')} cb={() => nav(0)} />
                 <button className="line" onClick={() => nav(0)}>
                   <h2>{tr('Новые лоты', 'Latest listings')}</h2>
                   <ChevronRight />

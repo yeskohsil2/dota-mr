@@ -22,6 +22,8 @@ try {
   console.log('Предзагружено', req.size)
   const scroll = y => p.locator('main').evaluate((el, y) => (el.scrollTop = y), y)
   const opacity = n => p.waitForFunction(n => Number(getComputedStyle(document.querySelector('.dock')).opacity) === n, n)
+  await p.getByRole('tab', { name: 'Маркет' }).click()
+  await p.locator('.search input').first().waitFor()
   await scroll(380)
   await p.waitForFunction(() => {
     const n = Number(getComputedStyle(document.querySelector('.dock')).opacity)
