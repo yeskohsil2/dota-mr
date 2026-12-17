@@ -201,7 +201,7 @@ header.glass {
   gap: 10px;
 }
 .bar > img {
-  width: 34px;
+  width: 48px;
 }
 .brand {
   font-size: 17px;
@@ -1027,7 +1027,7 @@ section.stack {
     gap: 7px;
   }
   .bar > img {
-    width: 27px;
+    width: clamp(32px, 10vw, 42px);
   }
   .brand {
     font-size: 13px;

@@ -83,7 +83,7 @@ const Read = ({ data }: { data: Doc[] }) => {
   return (
     <section className="consent">
       <div className="mark">
-        <img width="29" height="29" src="/logo.svg" alt="" />
+        <img width="44" height="25" src="/logo.svg" alt="" />
         DOTA MARKET
       </div>
       <h1>Перед входом</h1>

@@ -1,1 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path d="M20 1 38 17 20 39 2 17Z M2 17 26 11 20 39 14 21 38 17M14 21 20 1" fill="none" stroke="#E5322D" stroke-linejoin="round" stroke-width="2.6"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 126 72" role="img" aria-label="DM">
+  <title>Dota Market</title>
+  <g fill="#E5322D" transform="translate(12 2) skewX(-10)">
+    <path d="M0 0H23C43 0 54 12 54 34S43 68 23 68H0V29L16 19V53H22C33 53 38 47 38 34S33 15 22 15H0Z"/>
+    <path d="M47 0H68L84 31 100 0H114V68H98V35L84 59 71 35V68H47C55 60 59 49 59 34S55 8 47 0Z"/>
+  </g>
+</svg>
