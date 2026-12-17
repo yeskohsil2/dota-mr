@@ -47,7 +47,7 @@ services:
       pg: {condition: service_healthy}
       rd: {condition: service_healthy}
     ports: ["127.0.0.1:3000:3000"]
-    volumes: [tgs:/srv/.tgs]
+    volumes: [tgs:/srv/.tgs, webp:/srv/.webp]
     healthcheck:
       test: [CMD, node, -e, "fetch('http://localhost:3000/health').then(r=>process.exit(+!r.ok))"]
       interval: 10s
@@ -67,5 +67,6 @@ services:
       TRANSFER_CAP: ${TRANSFER_CAP:-0}
 volumes:
   tgs:
+  webp:
   pg:
   rd:

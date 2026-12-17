@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
 import { catalog } from './cat'
-import { q } from './data'
+import { q, useMS } from './data'
 const boot = document.getElementById('boot')
-const done = () => {
+export const done = () => {
   if (!boot || boot.style.opacity) return
   boot.style.opacity = '0'
   boot.style.pointerEvents = 'none'
@@ -15,7 +15,7 @@ export const useBoot = (ok: boolean, error: boolean) => {
     if (!ok || !boot) return
     const frame = requestAnimationFrame(() => {
       const fast = !(navigator as Navigator & { connection?: { saveData: boolean } }).connection?.saveData
-      const anim = fast && !matchMedia('(prefers-reduced-motion: reduce)').matches
+      const anim = fast && useMS.getState().anim && !matchMedia('(prefers-reduced-motion: reduce)').matches
       const bar = boot.querySelector('progress')!
       const urls = new Set<string>()
       for (const el of document.querySelectorAll<HTMLElement>('.art .back')) {

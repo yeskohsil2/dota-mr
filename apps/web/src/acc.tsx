@@ -137,7 +137,7 @@ export const useProof = () => {
 export const Acc = ({ p }: { p: Props }) => {
   const { s } = p,
     { u } = s,
-    { hpt, lng } = useMS(),
+    { hpt, lng, anim } = useMS(),
     hist = s.hist.filter(v => [v.buyer, v.seller].includes(u.id))
   const [ui] = useTonConnectUI()
   return (
@@ -227,6 +227,18 @@ export const Acc = ({ p }: { p: Props }) => {
         {tr('Вибрация', 'Haptics')}
         <b>{hpt ? 'Вкл' : 'Выкл'}</b>
       </button>
+      <button
+        className="line"
+        role="switch"
+        aria-checked={anim}
+        onClick={() => {
+          localStorage.anim = anim ? 'off' : 'on'
+          set({ anim: !anim })
+        }}
+      >
+        {tr('Анимация NFT', 'Animated NFTs')}
+        <b>{anim ? 'Вкл' : 'Выкл'}</b>
+      </button>
       {s.adm && (
         <button className="line" onClick={() => open('adm')}>
           Управление
@@ -239,10 +251,14 @@ export const Acc = ({ p }: { p: Props }) => {
           <ExternalLink size={17} />
         </a>
       )}
-      <a className="line" href="/terms.html">
-        Правила
+      <button className="line" onClick={() => open('terms')}>
+        Условия пользования
         <ChevronRight />
-      </a>
+      </button>
+      <button className="line" onClick={() => open('privacy')}>
+        Политика конфиденциальности
+        <ChevronRight />
+      </button>
       <small>Dota Market 1.0 · {demo ? 'Демо' : 'Telegram'}</small>
     </section>
   )

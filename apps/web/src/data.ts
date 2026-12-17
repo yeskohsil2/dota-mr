@@ -2,11 +2,21 @@ import tg from '@twa-dev/sdk'
 import { create } from 'zustand'
 import { QueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
-import { unit, type It, type Snap, type Cmd } from '@/idx'
+import { DOC_REV, unit, type It, type Snap, type Cmd } from '@/idx'
 export { tg }
 export const demo = import.meta.env.DEV && !tg.initData,
   q = new QueryClient({ defaultOptions: { queries: { retry: 1 } } })
-type MS = { tab: number; dir: number; sheet: string; id: string; col: string; sel: string[]; lng: string; hpt: boolean }
+type MS = {
+  tab: number
+  dir: number
+  sheet: string
+  id: string
+  col: string
+  sel: string[]
+  lng: string
+  hpt: boolean
+  anim: boolean
+}
 export const useMS = create<MS>(() => ({
     tab: 0,
     dir: 1,
@@ -15,6 +25,7 @@ export const useMS = create<MS>(() => ({
     col: '',
     sel: [],
     lng: localStorage.lng ?? 'ru',
+    anim: localStorage.anim !== 'off',
     hpt: localStorage.hpt !== 'off'
   })),
   set = useMS.setState
@@ -51,12 +62,30 @@ export const api = async <T>(path: string, d?: unknown): Promise<T> => {
   }
   return v
 }
+type Session = { token: string; accepted: boolean }
+const login = async (path: string, d: unknown) => {
+  const v = await api<Session>(path, d)
+  token = v.token
+  renew = Date.now() + 480000
+  return v.accepted
+}
+export const gate = async () => {
+  if (demo) return localStorage.dmConsent === DOC_REV
+  if (!tg.initData) throw Error('Откройте Dota Market в Telegram')
+  return login('auth', tg.initData)
+}
+export const accept = async () => {
+  if (demo) {
+    localStorage.dmConsent = DOC_REV
+    return true
+  }
+  return login('accept', { terms: DOC_REV, privacy: DOC_REV })
+}
 export const snap = async () => {
   if (import.meta.env.DEV && demo) return (await import('./demo')).read()
-  if (!tg.initData) throw Error('Откройте Dota Market в Telegram')
   if (!token || renew < Date.now()) {
-    token = (await api<{ token: string }>(token ? 'renew' : 'auth', token ? {} : tg.initData)).token
-    renew = Date.now() + 480000
+    const ok = token ? await login('renew', {}) : await gate()
+    if (!ok) throw Error('Откройте приложение заново')
   }
   return api<Snap>('snap')
 }

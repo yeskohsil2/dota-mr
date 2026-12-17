@@ -8,7 +8,7 @@ RUN --mount=type=bind,target=/src --mount=type=secret,id=ca,target=/tmp/ca.crt \
     cp -R /src/apps /src/packages /src/package*.json /src/tsconfig.json . && \
     npm ci --no-audit --no-fund --fetch-retries=1 && \
     npm run gen && npm run build && chmod -R a+rX apps packages package*.json tsconfig.json && npm cache clean --force
-RUN mkdir -p /srv/.tgs && chown node:node /srv/.tgs
+RUN mkdir -p /srv/.tgs /srv/.webp && chown node:node /srv/.tgs /srv/.webp
 USER node
 EXPOSE 3000
 CMD ["npm","run","api"]

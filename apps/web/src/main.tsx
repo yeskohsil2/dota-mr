@@ -1,3 +1,4 @@
+import { Gate, Law } from './legal'
 import { useBoot } from './boot'
 import { useEffect, useRef, useState, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -5,7 +6,7 @@ import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { TonConnectUIProvider } from '@tonconnect/ui-react'
 import { Toaster } from '@yusufceng1z/ding-react'
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion'
-import { ChevronUp, ChevronDown, Plus, RotateCw, CirclePlus, Zap, ChevronRight } from 'lucide-react'
+import { ChevronUp, ChevronDown, Plus, RotateCw, ChevronRight } from 'lucide-react'
 import { useMS, q, tg, demo, refresh, snap, stats, open, name, fmt, hpt, nav, tr, type St } from './data'
 import { Money, BSheet } from './ui'
 import { WalletBtn, Acc, Funds, Inventory, Activity, useProof } from './acc'
@@ -56,13 +57,6 @@ const App = () => {
   useProof()
   useEffect(() => {
     if (demo) return
-    tg.ready()
-    tg.expand()
-    if (tg.isVersionAtLeast('6.1')) {
-      tg.setBackgroundColor('#000000')
-      tg.setHeaderColor('#000000')
-    }
-    if (tg.isVersionAtLeast('7.10')) tg.setBottomBarColor('#000000')
     let ws: WebSocket,
       stop = false
     const connect = () => {
@@ -256,18 +250,19 @@ const App = () => {
           <p>Подарок отправлен в Telegram.</p>
         </BSheet>
       )}
+      {(sheet === 'terms' || sheet === 'privacy') && <Law privacy={sheet === 'privacy'} />}
       {sheet === 'more' && (
         <BSheet title={tr('Другое', 'More')}>
           <button className="line" onClick={() => nav(2)}>
             <span className="row">
-              <CirclePlus />
+              <i className="repo shop" aria-hidden />
               {tr('Продать', 'Sell')}
             </span>
             <ChevronRight />
           </button>
           <button className="line" onClick={() => nav(3)}>
             <span className="row">
-              <Zap />
+              <i className="repo activity" aria-hidden />
               {tr('Активность', 'Activity')}
             </span>
             <ChevronRight />
@@ -292,13 +287,24 @@ const App = () => {
     </div>
   )
 }
+if (!demo) {
+  tg.ready()
+  tg.expand()
+  if (tg.isVersionAtLeast('6.1')) {
+    tg.setBackgroundColor('#000000')
+    tg.setHeaderColor('#000000')
+  }
+  if (tg.isVersionAtLeast('7.10')) tg.setBottomBarColor('#000000')
+}
 createRoot(document.getElementById('root')!).render(
   <MotionConfig reducedMotion="user">
     <QueryClientProvider client={q}>
-      <TonConnectUIProvider manifestUrl={location.origin + '/tonconnect-manifest.json'}>
-        <App />
-        <Toaster position="top-center" theme="dark" />
-      </TonConnectUIProvider>
+      <Gate>
+        <TonConnectUIProvider manifestUrl={location.origin + '/tonconnect-manifest.json'}>
+          <App />
+        </TonConnectUIProvider>
+      </Gate>
+      <Toaster position="top-center" theme="dark" />
     </QueryClientProvider>
   </MotionConfig>
 )

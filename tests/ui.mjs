@@ -1,6 +1,7 @@
 import { chromium } from 'playwright-core'
 const b = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] })
 const p = await b.newPage()
+  await p.addInitScript(()=>{localStorage.dmConsent="1.0"})
 p.on('pageerror', e => console.log(e.message))
 p.on('console', v => {
   if (v.type() === 'error') console.log(v.text().slice(0, 100))

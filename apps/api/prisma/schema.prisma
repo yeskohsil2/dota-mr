@@ -163,3 +163,10 @@ model Charge {
   uId String
   at  DateTime @default(now())
 }
+
+model Consent {
+  uId String
+  rev String
+  at DateTime @default(now())
+  @@id([uId, rev])
+}

@@ -1,4 +1,6 @@
 import { z } from 'zod'
+export const DOC_REV = '1.0',
+  READ_MS = 15000
 export const WD_ST = 25,
   cur = z.enum(['TON', 'XTR']),
   id = z.string().min(1).max(120),

@@ -1,4 +1,7 @@
 export const gl = {
+  rev: 'document revision',
+  DOC_REV: 'terms and privacy revision',
+  READ_MS: 'minimum reading time in milliseconds',
   anim: 'animation',
   docId: 'document identifier',
   u: 'user',

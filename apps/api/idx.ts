@@ -6,7 +6,8 @@ import ws from '@fastify/websocket'
 import files from '@fastify/static'
 import { resolve } from 'node:path'
 import { z } from 'zod'
-import { cmd } from '@/idx'
+import { consent } from './legal'
+import { cmd, DOC_REV } from '@/idx'
 import { cfg } from './cfg'
 import { db, rd, bal, ok, run } from './db'
 import { act } from './mkt'
@@ -16,7 +17,12 @@ import { bot, invoice, dispatch, notify } from '../bot/idx'
 import type { Update } from 'grammy/types'
 const app = Fastify({ bodyLimit: 65536 })
 await app.register(jwt, { secret: cfg.JWT_KEY })
-await app.register(rate, { max: 180, timeWindow: 60000, redis: rd })
+await app.register(rate, {
+  max: 180,
+  timeWindow: 60000,
+  redis: rd,
+  allowList: req => req.routeOptions.url === '/*'
+})
 await app.register(ws)
 attach(app, resolve('apps/web/public'))
 await app.register(files, {
@@ -30,18 +36,16 @@ await app.register(files, {
 const json = (v: unknown) => JSON.stringify(v, (_, x: unknown) => (typeof x === 'bigint' ? String(x) : x))
 app.setErrorHandler((e, req, res) => {
   const code = e instanceof z.ZodError ? 400 : e instanceof Error && 'statusCode' in e ? Number(e.statusCode) : 500
-  res
-    .code(code)
-    .send({
-      error:
-        code === 409 && e instanceof Error
-          ? e.message
-          : code === 401
-            ? 'Откройте приложение заново'
-            : code === 429
-              ? 'Слишком много запросов'
-              : 'Не удалось выполнить запрос'
-    })
+  res.code(code).send({
+    error:
+      code === 409 && e instanceof Error
+        ? e.message
+        : code === 401
+          ? 'Откройте приложение заново'
+          : code === 429
+            ? 'Слишком много запросов'
+            : 'Не удалось выполнить запрос'
+  })
 })
 app.get('/tonconnect-manifest.json', async () => ({
   name: 'Dota Market',
@@ -60,10 +64,20 @@ app.post('/hook', { config: { rateLimit: false } }, async req => {
   await bot.handleUpdate(req.body as Update)
   return true
 })
+const session = (sub: string, accepted: boolean) => ({
+  accepted,
+  token: app.jwt.sign({ sub, rev: DOC_REV, accepted, start: Date.now() }, { expiresIn: accepted ? '10m' : '1h' })
+})
 app.post('/api/auth', async req => {
   const u = vInit(z.string().parse(req.body), cfg.BOT_TOKEN)
   await db.user.upsert({ where: { id: u.id }, create: u, update: u })
-  return { token: app.jwt.sign({ sub: u.id }, { expiresIn: '10m' }) }
+  return session(u.id, !!(await db.consent.findUnique({ where: { uId_rev: { uId: u.id, rev: DOC_REV } } })))
+})
+app.post('/api/accept', async req => {
+  await req.jwtVerify()
+  const d = consent(req.user, req.body)
+  await db.consent.upsert({ where: { uId_rev: d }, create: d, update: {} })
+  return session(d.uId, true)
 })
 const sub = rd.duplicate()
 await sub.subscribe('market')
@@ -77,10 +91,10 @@ await app.register(
   async api => {
     api.addHook('onRequest', async req => {
       await req.jwtVerify()
+      const claim = req.user as { accepted?: boolean; rev?: string }
+      ok(claim.accepted === true && claim.rev === DOC_REV, 'Примите условия и политику конфиденциальности')
     })
-    api.post('/renew', async req => ({
-      token: app.jwt.sign({ sub: (req.user as { sub: string }).sub }, { expiresIn: '10m' })
-    }))
+    api.post('/renew', async req => session((req.user as { sub: string }).sub, true))
     api.post('/act', async req => {
       const uId = (req.user as { sub: string }).sub,
         d = cmd.parse(req.body)
@@ -124,46 +138,42 @@ await app.register(
         db.cash.findMany({ where: { uId } })
       ])
       const index = new Map(ls.map(l => [l.nId, { ...l, buyer: l.buyer === uId ? uId : undefined }]))
-      return res
-        .type('application/json')
-        .send(
-          json({
-            u,
-            adm,
-            items: items.map(it => ({ ...it, ls: index.get(it.id) })),
-            hist,
-            cash,
-            fav: fav.map(v => v.nId),
-            wd,
-            ops,
-            off,
-            dep,
-            address: w?.address,
-            bp: s?.bp ?? 500,
-            bal: { TON: ton, XTR: stars },
-            market: cfg.TON_ADDRESS,
-            rate: cfg.XTR_RATE,
-            usd: cfg.USD_RATE,
-            bot: cfg.BOT_NAME,
-            vault: cfg.VAULT,
-            support: cfg.SUPPORT
-          })
-        )
+      return res.type('application/json').send(
+        json({
+          u,
+          adm,
+          items: items.map(it => ({ ...it, ls: index.get(it.id) })),
+          hist,
+          cash,
+          fav: fav.map(v => v.nId),
+          wd,
+          ops,
+          off,
+          dep,
+          address: w?.address,
+          bp: s?.bp ?? 500,
+          bal: { TON: ton, XTR: stars },
+          market: cfg.TON_ADDRESS,
+          rate: cfg.XTR_RATE,
+          usd: cfg.USD_RATE,
+          bot: cfg.BOT_NAME,
+          vault: cfg.VAULT,
+          support: cfg.SUPPORT
+        })
+      )
     })
     api.get('/adm', async (req, res) => {
       ok((req.user as { sub: string }).sub === cfg.ADM)
-      return res
-        .type('application/json')
-        .send(
-          json({
-            cash: await db.cash.findMany({ where: { hash: null } }),
-            users: await db.user.count(),
-            orders: await db.order.findMany({ orderBy: { at: 'desc' }, take: 100 }),
-            wd: await db.withdrawal.findMany({ omit: { charge: true }, take: 100, orderBy: { at: 'desc' } }),
-            ledger: await db.ledgerEntry.groupBy({ by: ['cur'], _sum: { amt: true } }),
-            entries: await db.ledgerEntry.findMany({ take: 100, orderBy: { at: 'desc' } })
-          })
-        )
+      return res.type('application/json').send(
+        json({
+          cash: await db.cash.findMany({ where: { hash: null } }),
+          users: await db.user.count(),
+          orders: await db.order.findMany({ orderBy: { at: 'desc' }, take: 100 }),
+          wd: await db.withdrawal.findMany({ omit: { charge: true }, take: 100, orderBy: { at: 'desc' } }),
+          ledger: await db.ledgerEntry.groupBy({ by: ['cur'], _sum: { amt: true } }),
+          entries: await db.ledgerEntry.findMany({ take: 100, orderBy: { at: 'desc' } })
+        })
+      )
     })
   },
   { prefix: '/api' }

@@ -1,0 +1,6 @@
+CREATE TABLE "Consent" (
+  "uId" TEXT NOT NULL,
+  "rev" TEXT NOT NULL,
+  "at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY ("uId", "rev")
+);

@@ -3,6 +3,7 @@ import { strict as assert } from 'node:assert'
 const b = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] })
 try {
   const p = await b.newPage({ viewport: { width: 390, height: 844 } })
+  await p.addInitScript(()=>{localStorage.dmConsent="1.0"})
   const errors = []
   p.on('pageerror', e => errors.push(e.message))
   p.on('response', r => {

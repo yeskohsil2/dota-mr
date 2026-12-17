@@ -47,6 +47,7 @@
   "type": "module",
   "private": "true",
   "scripts": {
+    "gifts": "python3 apps/api/cache.py && python3 apps/api/render.py",
     "dev": "vite apps/web --host 0.0.0.0",
     "api": "tsx apps/api/idx.ts",
     "ub": "tsx apps/ub/idx.ts",

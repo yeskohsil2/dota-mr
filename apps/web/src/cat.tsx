@@ -49,10 +49,11 @@ const local = new Set(Object.values(ready))
 const url = (id?: string) => (id ? (local.has(id) ? '/motion/' : '/anim/') + id + '.webp' : '')
 const save = (navigator as Navigator & { connection?: { saveData: boolean } }).connection?.saveData
 const useAnim = (src: string) => {
-  const reduce = useReducedMotion()
+  const reduce = useReducedMotion(),
+    enabled = useMS(s => s.anim)
   const [img, set] = useState('')
   useEffect(() => {
-    if (!src || reduce || save) return
+    if (!enabled || !src || reduce || save) return
     const im = new Image()
     const tm = window.setTimeout(
       () => {
@@ -65,8 +66,18 @@ const useAnim = (src: string) => {
       clearTimeout(tm)
       im.onload = null
     }
-  }, [src, reduce])
-  return !reduce && img === src ? img : ''
+  }, [src, reduce, enabled])
+  return enabled && !reduce && img === src ? img : ''
+}
+const Tile = ({ id, style }: { id?: string; style: ReturnType<typeof sprite> }) => {
+  const ref = useRef<HTMLSpanElement>(null)
+  const visible = useInView(ref)
+  const anim = useAnim(visible ? url(id) : '')
+  return (
+    <span className="swatch" style={anim ? undefined : style} ref={ref}>
+      {anim && <img width="84" height="84" src={anim} alt="" />}
+    </span>
+  )
 }
 export const GiftArt = ({
   it,
@@ -79,7 +90,7 @@ export const GiftArt = ({
 }) => {
   const ref = useRef<HTMLSpanElement>(null)
   const visible = useInView(ref)
-  const active = useMS(s => hero || !s.sheet)
+  const active = useMS(s => s.anim && (hero || !s.sheet))
   const model = it.attr[0]?.[0],
     bg = it.attr[1]?.[0]
   const docId = ready[it.cId + ':' + model]
@@ -190,16 +201,14 @@ const Builder = ({
                 aria-pressed={sel[idx] === i}
                 onClick={() => set(sel.map((n, j) => (j === idx ? i : n)))}
               >
-                <span
-                  className={'swatch t' + idx}
-                  style={
-                    idx === 0
-                      ? sprite(g.id, i, g.models.length, 10)
-                      : idx === 1
-                        ? background(v)
-                        : symbol(palette.symbols.indexOf(v))
-                  }
-                />
+                {idx === 0 ? (
+                  <Tile id={g.models[i][2]} style={sprite(g.id, i, g.models.length, 10)} />
+                ) : (
+                  <span
+                    className={'swatch t' + idx}
+                    style={idx === 1 ? background(v) : symbol(palette.symbols.indexOf(v))}
+                  />
+                )}
                 <span>{v}</span>
                 <small>{r / 10}%</small>
                 {sel[idx] === i && <Check size={15} />}
@@ -243,7 +252,7 @@ export const Catalog = ({ p, show }: { p: Props; show: (id: string) => void }) =
           <div className="tiles" key={q}>
             {rows?.map(({ v, i }) => (
               <button key={v.id} className="tile" onClick={() => pick(v)}>
-                <span className="swatch" style={sprite('covers', i, data.length, 12)} />
+                <Tile id={v.models[0][2]} style={sprite('covers', i, data.length, 12)} />
                 <span>{v.name}</span>
                 <small>{v.models.length} мод.</small>
               </button>

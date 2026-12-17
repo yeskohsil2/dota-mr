@@ -25,7 +25,7 @@ const render = async (id: string, dir: string) => {
   )
   return run('python3', [fileURLToPath(new URL('./webp.py', import.meta.url))], raw)
 }
-export const attach = (app: FastifyInstance, root: string, dir = '.tgs') => {
+export const attach = (app: FastifyInstance, root: string, dir = '.tgs', webp = '.webp') => {
   const gifts: { models: [string, number, string][] }[] = JSON.parse(readFileSync(join(root, 'gifts/index.json'), 'utf8'))
   const ids = new Set(gifts.flatMap(g => g.models.map(m => m[2])))
   const cache = new Map<string, Buffer>(),
@@ -57,6 +57,8 @@ export const attach = (app: FastifyInstance, root: string, dir = '.tgs') => {
   }
   app.get<{ Params: { id: string } }>('/anim/:id.webp', async ({ params: { id } }, res) => {
     if (!ids.has(id)) return res.code(404).send()
+    const file = await readFile(join(webp, id + '.webp')).catch(() => null)
+    if (file) return res.type('image/webp').header('Cache-Control', 'public, max-age=604800').send(file)
     const hit = cache.get(id) ?? pending.get(id)
     if (!hit && pending.size >= 16) return res.header('Retry-After', '5').code(503).send()
     const b = await Promise.resolve(hit ?? get(id)).catch(() => null)
