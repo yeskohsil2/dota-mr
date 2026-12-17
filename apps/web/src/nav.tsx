@@ -43,9 +43,11 @@ export const NBar = ({ hide, badges, u }: { hide: boolean; badges: number[]; u: 
   const near = (n: number) => Math.max(0, Math.min(2, Math.round(n / w)))
   const snow = useMS(s => s.snow)
   const hidden = hide && !drag
+  const paused = useMS(s => !!s.sheet) || hidden
   return (
     <motion.div
       className={snow ? 'dock winter' : 'dock'}
+      data-paused={paused || undefined}
       aria-label="Навигация"
       initial={false}
       style={{ pointerEvents: hidden ? 'none' : 'auto' }}
@@ -133,7 +135,9 @@ export const NBar = ({ hide, badges, u }: { hide: boolean; badges: number[]; u: 
             scaleY: drag && !reduce ? 1.04 : 1,
             filter: drag ? 'brightness(1.45)' : 'brightness(1)'
           }}
-        />
+        >
+          {snow && !reduce && <i className="spray" key={idx} aria-hidden />}
+        </motion.div>
         {tabs.map((icon, i) => (
           <button
             key={i}
@@ -178,6 +182,17 @@ export const NBar = ({ hide, badges, u }: { hide: boolean; badges: number[]; u: 
       >
         <Avatar u={u} />
       </button>
+      {snow && !reduce && (
+        <div className="flurry" aria-hidden>
+          <i />
+          <i />
+          <i />
+          <i />
+          <i />
+          <i />
+          <i />
+        </div>
+      )}
     </motion.div>
   )
 }

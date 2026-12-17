@@ -38,9 +38,15 @@ export const useBoot = (ok: boolean, error: boolean) => {
         })
       ]
       bar.max = tasks.length + 1
-      bar.value = 1
+      const count = boot.querySelector('b')!
+      const step = () => {
+        bar.value++
+        boot.style.setProperty('--fill', String(bar.position))
+        count.textContent = Math.round(bar.position * 100) + '%'
+      }
+      step()
       const tm = setTimeout(done, 2300)
-      Promise.allSettled(tasks.map(t => t.finally(() => bar.value++))).then(() => {
+      Promise.allSettled(tasks.map(t => t.finally(step))).then(() => {
         clearTimeout(tm)
         done()
       })

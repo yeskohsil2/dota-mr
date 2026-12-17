@@ -1625,6 +1625,133 @@ section.stack {
   background: url('/drift.svg') center/100% 100% no-repeat;
   filter: drop-shadow(0 2px 2px #0006);
 }
+.flurry {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.flurry i {
+  --wind: 6px;
+  position: absolute;
+  top: 0;
+  width: 2.5px;
+  height: 2.5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    -5px -4px 0 -0.5px #f1f6ffb0,
+    4px -8px 0 -0.3px #fffd,
+    8px -2px 0 -0.65px #fff9;
+  animation: sift 2.8s linear infinite;
+}
+.flurry i:nth-child(even) {
+  --wind: -7px;
+  width: 2px;
+  height: 2px;
+}
+.flurry i:nth-child(1) {
+  left: 4%;
+  animation-delay: -1.7s;
+}
+.flurry i:nth-child(2) {
+  left: 22%;
+  animation-duration: 3.2s;
+  animation-delay: -0.52s;
+}
+.flurry i:nth-child(3) {
+  left: 34%;
+  animation-duration: 2.6s;
+  animation-delay: -2s;
+}
+.flurry i:nth-child(4) {
+  left: 49%;
+  animation-delay: -1.15s;
+}
+.flurry i:nth-child(5) {
+  left: 67%;
+  animation-duration: 3.3s;
+  animation-delay: -0.16s;
+}
+.flurry i:nth-child(6) {
+  left: 77%;
+  animation-duration: 2.4s;
+  animation-delay: -1.65s;
+}
+.flurry i:nth-child(7) {
+  left: 96%;
+  animation-duration: 3.1s;
+  animation-delay: -0.9s;
+}
+@keyframes sift {
+  0% {
+    opacity: 0;
+    transform: translate(0, -2px) rotate(0);
+  }
+  10% {
+    opacity: 0.9;
+  }
+  24% {
+    transform: translate(var(--wind), 12px) rotate(24deg);
+    opacity: 0.8;
+  }
+  52% {
+    transform: translate(0, 30px) rotate(-12deg);
+    opacity: 0.38;
+  }
+  75%,
+  100% {
+    transform: translate(var(--wind), 46px) rotate(18deg);
+    opacity: 0;
+  }
+}
+.lite .flurry i:nth-child(even) {
+  display: none;
+}
+.spray,
+.spray:after {
+  position: absolute;
+  content: '';
+  pointer-events: none;
+  top: -5px;
+  left: 50%;
+  width: 3px;
+  height: 3px;
+  border-radius: 100%;
+  background: #fff;
+  box-shadow:
+    -18px -3px 0 -0.3px #fff,
+    9px -5px #eef5ff,
+    25px 1px 0 -0.5px white,
+    -7px -7px 0 -0.6px #def;
+  animation: scatter 0.56s ease-out both;
+}
+.spray:after {
+  animation-duration: 0.76s;
+  rotate: 12deg;
+}
+@keyframes scatter {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.45);
+  }
+  26% {
+    opacity: 0.95;
+    transform: translateY(-8px) scale(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(8px) scale(1.55);
+  }
+}
+.winter[data-paused] .flurry i {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flurry,
+  .spray {
+    display: none;
+  }
+}
 .winter .nav,
 .winter .orb {
   background: linear-gradient(180deg, #ffffff0e, transparent 65%), #131419ef;

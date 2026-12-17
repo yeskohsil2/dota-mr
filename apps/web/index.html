@@ -13,50 +13,187 @@
         background: black;
       }
       #boot {
+        --fill: 0;
         position: fixed;
         inset: 0;
         z-index: 9999;
-        background: black;
+        overflow: hidden;
+        background: radial-gradient(ellipse 280px 240px at 50% 43%, #e5322d18, transparent), #000;
         color: white;
         display: grid;
         place-content: center;
         justify-items: center;
-        gap: 18px;
-        font: 700 15px system-ui;
-        letter-spacing: 0.14em;
+        font:
+          700 17px/22px 'Inter Variable',
+          system-ui,
+          sans-serif;
+        letter-spacing: 0.16em;
         transition: opacity 0.24s;
       }
+      #boot::before,
+      #boot::after {
+        content: '';
+        position: absolute;
+        inset: -360px -40px 0;
+        background: url('/powder.svg');
+        opacity: 0.46;
+        animation: powder 12s linear infinite;
+        pointer-events: none;
+      }
+      #boot::after {
+        background-size: 240px;
+        opacity: 0.27;
+        animation-duration: 17s;
+        animation-delay: -6s;
+        --fall: 240px;
+      }
+      @keyframes powder {
+        0% {
+          transform: translate(0, 0);
+        }
+        50% {
+          transform: translate(22px, calc(var(--fall, 360px) / 2));
+        }
+        100% {
+          transform: translate(0, var(--fall, 360px));
+        }
+      }
+      #boot .boot-logo {
+        position: relative;
+        margin-bottom: 18px;
+        filter: drop-shadow(0 6px 24px #e5322d33);
+      }
+      #boot .boot-logo img {
+        display: block;
+      }
+      #boot .boot-logo svg {
+        position: absolute;
+        inset: -9px 0 auto;
+        width: 100%;
+      }
+      #boot .rail {
+        position: relative;
+        width: min(68vw, 268px);
+        height: 7px;
+        margin: 54px 0 14px;
+        background: #26272b;
+        border-radius: 20px;
+        box-shadow: inset 0 1px #ffffff18;
+      }
       #boot progress {
-        appearance: none;
-        border: none;
-        border-radius: 12px;
-        overflow: hidden;
-        width: 155px;
-        height: 3px;
-        background: #272727;
-        accent-color: #e5322d;
+        position: absolute;
+        opacity: 0;
+        width: 100%;
+        height: 100%;
       }
-      #boot progress::-webkit-progress-bar {
-        background: #272727;
+      #boot .rail::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: linear-gradient(90deg, #bd1716, #ff4942);
+        box-shadow: 0 2px 14px #e5322d55;
+        transform-origin: left;
+        transform: scaleX(var(--fill));
+        transition: transform 0.18s ease-out;
       }
-      #boot progress::-webkit-progress-value {
-        background: #e5322d;
-        transition: width 0.14s;
+      #boot .rail::after {
+        content: '';
+        position: absolute;
+        inset: -12px 0 auto;
+        height: 18px;
+        background: url('/bank.svg') center/100% 100% no-repeat;
       }
-      #boot progress::-moz-progress-bar {
-        background: #e5322d;
+      #boot .rail i {
+        position: absolute;
+        inset: 0;
+        transform: translateX(calc(var(--fill) * 100%));
+        transition: transform 0.18s ease-out;
+      }
+      #boot .rail i::after {
+        content: '';
+        position: absolute;
+        top: -6px;
+        left: -9px;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 35% 24%, white 18%, #eaf1fa 57%, #99acc5);
+        box-shadow:
+          0 1px 4px #0006,
+          0 0 16px #e5322d50;
+        z-index: 1;
+      }
+      #boot .rail i {
+        z-index: 1;
+      }
+      #boot .readout {
+        display: flex;
+        width: 100%;
+        justify-content: space-between;
+        font:
+          500 13px/18px 'Inter Variable',
+          system-ui,
+          sans-serif;
+        letter-spacing: 0;
+        color: #aaaab0;
+      }
+      #boot .readout b {
+        color: white;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      #boot.dry::before,
+      #boot.dry::after,
+      #boot.dry .boot-logo svg,
+      #boot.dry .rail::after {
+        display: none;
+      }
+      #boot.dry .rail i::after {
+        background: white;
+        transform: scale(0.7);
       }
       @media (prefers-reduced-motion: reduce) {
-        #boot {
+        #boot,
+        #boot::before,
+        #boot::after,
+        #boot .rail::before,
+        #boot .rail i {
           transition: none;
+          animation: none;
         }
       }
     </style>
   </head>
   <body>
     <div id="boot" role="status">
-      <img src="/logo.svg" width="84" height="48" alt="" />DOTA MARKET<progress aria-label="Загрузка"></progress>
+      <div class="boot-logo">
+        <img src="/logo.svg" width="126" height="72" alt="" />
+        <svg aria-hidden="true" viewBox="0 0 126 22">
+          <defs>
+            <linearGradient id="cap" x2="0" y2="1">
+              <stop stop-color="#fff" />
+              <stop offset=".6" stop-color="#eff4fd" />
+              <stop offset="1" stop-color="#afc1d7" />
+            </linearGradient>
+          </defs>
+          <path
+            fill="url(#cap)"
+            d="M10 14Q10 7 17 7Q24 0 33 5Q40 4 45 9Q54 11 55 16Q49 12 39 13C32 13 37 19 33 19S32 13 27 13Q17 12 10 14ZM59 12Q63 7 68 8Q77 4 83 12ZM97 16Q101 7 108 8Q113 2 120 6Q127 6 126 14Q123 12 120 14C117 17 116 18 115 15Q114 12 110 13Z"
+          />
+        </svg>
+      </div>
+      <span>DOTA MARKET</span>
+      <div class="rail"><progress aria-label="Загрузка"></progress><i aria-hidden="true"></i></div>
+      <div class="readout"><span>Загрузка</span><b aria-hidden="true">0%</b></div>
     </div>
+    <script>
+      if (localStorage.snow === 'off') document.getElementById('boot').classList.add('dry')
+      if (localStorage.lng === 'en') {
+        document.querySelector('#boot .readout span').textContent = 'Loading'
+        document.querySelector('#boot progress').setAttribute('aria-label', 'Loading')
+      }
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
