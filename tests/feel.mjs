@@ -43,10 +43,19 @@ try {
   await p.goto('http://127.0.0.1:5187/#tgWebAppData=auth_date%3D1&tgWebAppVersion=7.10&tgWebAppPlatform=android', {
     waitUntil: 'domcontentloaded'
   })
-  await p.waitForFunction(() => document.querySelector('#boot video')?.currentTime > 0.15)
+  const moving = sel =>
+    p.waitForFunction(
+      selector =>
+        document
+          .querySelector(selector)
+          ?.getAnimations({ subtree: true })
+          .filter(a => a.animationName === 'dm-fall' && a.currentTime > 100 && a.playState === 'running').length === 2,
+      sel
+    )
+  await moving('#boot .dm')
   await p.screenshot({ path: '/tmp/dm-boot-check.png' })
   ready()
-  await p.waitForFunction(() => document.querySelector('video.dm')?.currentTime > 0)
+  await moving('.bar > .dm')
   const tab = name => p.getByRole('tab', { name }).tap()
   const pack = (id, scope = '') => p.locator(scope + ' [data-pack="' + id + '"] .playing canvas').waitFor()
   await pack('ton', 'header')
@@ -93,7 +102,7 @@ try {
     await pack(id)
   }
   await p.emulateMedia({ reducedMotion: 'reduce' })
-  await p.locator('img.dm[src="/dm-still.webp"]').waitFor()
+  await p.waitForFunction(() => document.querySelector('.bar > .dm')?.getAnimations({ subtree: true }).length === 0)
   await tab('Инвентарь')
   await p.locator('[data-pack=utya] img').waitFor()
   await p.locator('[data-pack=events]').waitFor({ state: 'detached' })

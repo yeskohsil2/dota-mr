@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#08080a" />
     <link rel="icon" href="/icon.png" />
-    <link rel="preload" href="/dm-still.webp" as="image" />
+    <link rel="preload" href="/dm-winter.svg" as="image" />
     <title>Dota Market</title>
     <style>
       body {
@@ -65,10 +65,40 @@
         height: 136px;
         filter: drop-shadow(0 6px 24px #e5322d33);
       }
-      #boot .boot-logo > * {
-        display: block;
-        width: 100%;
-        height: 100%;
+      .dm {
+        position: relative;
+        background: url('/dm-winter.svg') center / contain no-repeat;
+      }
+      .dm > i {
+        position: absolute;
+        inset: 0 0 50%;
+        overflow: hidden;
+        -webkit-mask-image: linear-gradient(transparent, black 18% 67%, transparent);
+        mask-image: linear-gradient(transparent, black 18% 67%, transparent);
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .dm > i::before,
+        .dm > i::after {
+          content: '';
+          position: absolute;
+          inset: -100% 0 0;
+          background: url('/dm-flakes.svg') center top / 100% 50% repeat-y;
+          animation: dm-fall 1.8s linear infinite;
+        }
+        .dm > i::after {
+          animation-duration: 2.9s;
+          animation-delay: -1.2s;
+          opacity: .58;
+          scale: -1 1;
+        }
+      }
+      @keyframes dm-fall {
+        from { transform: translate3d(0, 0, 0) }
+        50% { transform: translate3d(4%, 25%, 0) }
+        to { transform: translate3d(0, 50%, 0) }
+      }
+      #boot.dry .dm > i {
+        display: none;
       }
       #boot .rail {
         position: relative;
@@ -165,32 +195,13 @@
   </head>
   <body>
     <div id="boot" role="status">
-      <div class="boot-logo">
-        <img src="/dm-still.webp" width="136" height="136" alt="" />
-      </div>
+      <div class="boot-logo dm" aria-hidden="true"><i></i></div>
       <span>DOTA MARKET</span>
       <div class="rail"><progress aria-label="Загрузка"></progress><i aria-hidden="true"></i></div>
       <div class="readout"><span>Загрузка</span><b aria-hidden="true">0%</b></div>
     </div>
     <script>
       if (localStorage.snow === 'off') document.getElementById('boot').classList.add('dry')
-      else if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        const img = document.querySelector('#boot .boot-logo img')
-        const video = document.createElement('video')
-        const fallback = () => {
-          img.src = '/dm-snow.webp'
-          if (video.isConnected) video.replaceWith(img)
-        }
-        if (/iPad|iPhone|iPod|Version\/.*Safari/.test(navigator.userAgent) || !video.canPlayType('video/webm; codecs="vp9"')) fallback()
-        else {
-          video.muted = video.loop = video.playsInline = true
-          video.setAttribute('aria-hidden', 'true')
-          video.poster = img.src
-          video.src = '/dm-snow.webm'
-          img.replaceWith(video)
-          video.play().catch(fallback)
-        }
-      }
       if (localStorage.lng === 'en') {
         document.querySelector('#boot .readout span').textContent = 'Loading'
         document.querySelector('#boot progress').setAttribute('aria-label', 'Loading')

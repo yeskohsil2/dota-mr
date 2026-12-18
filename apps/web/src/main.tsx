@@ -21,41 +21,10 @@ import '@fontsource-variable/inter'
 import './app.css'
 const Logo = memo(() => {
   const snow = useMS(s => s.snow)
-  const reduce = useMS(s => s.still)
-  const [fallback, fail] = useState(
-    () => tg.platform === 'ios' || /iPad|iPhone|iPod|Version\/.*Safari/.test(navigator.userAgent)
-  )
-  const ref = useRef<HTMLVideoElement>(null)
-  const still = '/dm-still.webp'
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const play = () => {
-      if (document.hidden) el.pause()
-      else
-        void el.play().catch(() => {
-          if (ref.current === el && !document.hidden) fail(true)
-        })
-    }
-    play()
-    document.addEventListener('visibilitychange', play)
-    return () => document.removeEventListener('visibilitychange', play)
-  }, [snow, reduce, fallback])
-  if (!snow || reduce || fallback) return <img className="dm" alt="" src={snow && !reduce ? '/dm-snow.webp' : still} />
   return (
-    <video
-      className="dm"
-      ref={ref}
-      aria-hidden="true"
-      src="/dm-snow.webm"
-      poster={still}
-      autoPlay
-      loop
-      muted
-      playsInline
-      disablePictureInPicture
-      onError={() => fail(true)}
-    />
+    <span className="dm" aria-hidden="true">
+      {snow && <i />}
+    </span>
   )
 })
 const Ticker = memo(({ st }: { st: St }) => (
