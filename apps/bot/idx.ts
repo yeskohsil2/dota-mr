@@ -1,3 +1,4 @@
+import { welcome } from './start'
 import { Bot, InlineKeyboard, GrammyError } from 'grammy'
 import { checkChat, chatKey } from '../api/chat'
 import { cfg } from '../api/cfg'
@@ -7,9 +8,7 @@ export const bot = new Bot(cfg.BOT_TOKEN)
 export const notify = async (uId: string, msg: string) => {
   if (uId === cfg.ADM || (await db.user.findUnique({ where: { id: uId } }))?.ntf) await run(bot.api.sendMessage(uId, msg))
 }
-bot.command('start', ctx =>
-  ctx.reply('Dota Market', { reply_markup: new InlineKeyboard().webApp('Открыть маркет', cfg.WEB_URL) })
-)
+bot.command('start', welcome(cfg))
 export const promptChat = async (uId: string) => {
   const key = chatKey(uId) + ':prompt'
   if (!(await rd.set(key, '1', 'EX', 300, 'NX'))) return
