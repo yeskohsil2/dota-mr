@@ -422,7 +422,7 @@ export const Inventory = ({ p, sell = false }: { p: Props; sell?: boolean }) => 
         </>
       ) : (
         <>
-          {!items.length && <Empty title="Нет подарков" action="В маркет" cb={() => nav(0)} />}
+          {!items.length && <Empty duck title="Нет подарков" action="В маркет" cb={() => nav(0)} />}
           <div className="owned">
             {items.map(it => (
               <NCard

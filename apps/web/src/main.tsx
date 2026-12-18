@@ -7,7 +7,7 @@ import { createRoot } from 'react-dom/client'
 import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { TonConnectUIProvider } from '@tonconnect/ui-react'
 import { Toaster } from '@yusufceng1z/ding-react'
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { Plus, RotateCw, ChevronRight } from 'lucide-react'
 import { liveToken, useMS, q, tg, demo, refresh, snap, stats, open, name, fmt, hpt, nav, tr, type St } from './data'
 import { Money, BSheet } from './ui'
@@ -19,6 +19,45 @@ import { Detail } from './detail'
 import { Adm } from './adm'
 import '@fontsource-variable/inter'
 import './app.css'
+const Logo = memo(() => {
+  const snow = useMS(s => s.snow)
+  const reduce = useMS(s => s.still)
+  const [fallback, fail] = useState(
+    () => tg.platform === 'ios' || /iPad|iPhone|iPod|Version\/.*Safari/.test(navigator.userAgent)
+  )
+  const ref = useRef<HTMLVideoElement>(null)
+  const still = '/dm-still.webp'
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const play = () => {
+      if (document.hidden) el.pause()
+      else
+        void el.play().catch(() => {
+          if (ref.current === el && !document.hidden) fail(true)
+        })
+    }
+    play()
+    document.addEventListener('visibilitychange', play)
+    return () => document.removeEventListener('visibilitychange', play)
+  }, [snow, reduce, fallback])
+  if (!snow || reduce || fallback) return <img className="dm" alt="" src={snow && !reduce ? '/dm-snow.webp' : still} />
+  return (
+    <video
+      className="dm"
+      ref={ref}
+      aria-hidden="true"
+      src="/dm-snow.webm"
+      poster={still}
+      autoPlay
+      loop
+      muted
+      playsInline
+      disablePictureInPicture
+      onError={() => fail(true)}
+    />
+  )
+})
 const Ticker = memo(({ st }: { st: St }) => (
   <div className="ticker">
     <div>
@@ -45,7 +84,7 @@ const App = () => {
     [el, ref] = useState<HTMLElement | null>(null),
     [hide, fade] = useState(false),
     [scroll, glass] = useState(false),
-    reduce = useReducedMotion()
+    reduce = useMS(s => s.still)
   const pos = useRef([0, 0, 0, 0, 0, 0]),
     delta = useRef(0),
     tm = useRef(0),
@@ -139,7 +178,9 @@ const App = () => {
     <div
       className="app"
       onPointerDown={e => {
-        if ((e.target as Element).closest('button')) hpt()
+        if (!e.isPrimary || e.button !== 0) return
+        const el = e.target as Element
+        if (!el.closest('.swipe') && el.closest('button:enabled,.nav,a.btn')) hpt()
       }}
       onPointerMove={e => {
         if (!reduce && !document.body.classList.contains('rolling')) {
@@ -156,7 +197,7 @@ const App = () => {
       </svg>
       <header className={scroll ? 'glass l2' : ''}>
         <div className="bar row">
-          <img src="/logo.svg" alt="" />
+          <Logo />
           <span className="brand">DOTA MARKET</span>
           <button className="balance" onClick={() => open('dep')} aria-label="Пополнить">
             <Money amt={s.bal.TON} />

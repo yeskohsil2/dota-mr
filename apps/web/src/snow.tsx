@@ -1,10 +1,9 @@
 import { useEffect, useRef } from 'react'
-import { useReducedMotion } from 'framer-motion'
 import { useMS } from './data'
 export const Snow = () => {
   const ref = useRef<HTMLCanvasElement>(null)
   const on = useMS(s => s.snow),
-    reduce = useReducedMotion()
+    reduce = useMS(s => s.still)
   useEffect(() => {
     const el = ref.current,
       ctx = el?.getContext('2d')

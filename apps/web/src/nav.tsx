@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from 'react'
-import { motion, useMotionValue, useSpring, useReducedMotion } from 'framer-motion'
+import { motion, useMotionValue, useSpring } from 'framer-motion'
 import { hpt, nav, open, useMS, tr } from './data'
 import { Avatar } from './ui'
 import type { Snap } from '@/idx'
@@ -18,7 +18,7 @@ export const NBar = ({ hide, badges, u }: { hide: boolean; badges: number[]; u: 
     ref = useRef<HTMLDivElement>(null),
     x = useMotionValue(0),
     spring = useSpring(x, { stiffness: 420, damping: 34, mass: 0.9 }),
-    reduce = useReducedMotion()
+    reduce = useMS(s => s.still)
   const [w, width] = useState(70),
     [drag, hold] = useState(false),
     [idx, pick] = useState(tab),
@@ -85,7 +85,6 @@ export const NBar = ({ hide, badges, u }: { hide: boolean; badges: number[]; u: 
           if (near(e.clientX - e.currentTarget.getBoundingClientRect().left - 3 - w / 2) === tab)
             k.tm = window.setTimeout(() => {
               hold(true)
-              hpt()
             }, 80)
         }}
         onPointerMove={e => {
@@ -148,6 +147,7 @@ export const NBar = ({ hide, badges, u }: { hide: boolean; badges: number[]; u: 
               if (['ArrowRight', 'ArrowLeft', 'Enter', ' '].includes(e.key)) {
                 e.preventDefault()
                 const j = e.key === 'ArrowRight' ? (i + 1) % 3 : e.key === 'ArrowLeft' ? (i + 2) % 3 : i
+                hpt()
                 nav(routes[j])
                 ref.current?.querySelectorAll('button')[j].focus()
               }

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type RefObject, type ReactNode } from 'react'
-import { useReducedMotion } from 'framer-motion'
 import type { AnimationItem } from 'lottie-web'
 import { useMS } from './data'
 import docs from './ready.json'
@@ -11,10 +10,10 @@ const player = () => import('lottie-web/build/player/lottie_light_canvas')
 const get = (id: string) => {
   const hit = cache.get(id) ?? pending.get(id)
   if (hit) return hit
-  const task = fetch('/anim/' + id + '.tgs', { signal: AbortSignal.timeout(8000) })
+  const task = fetch(id === 'utya' ? '/utya.lottie' : '/anim/' + id + '.tgs', { signal: AbortSignal.timeout(8000) })
     .then(async res => {
       if (!res.ok) throw Error('TGS')
-      const text = await res.text()
+      const text = id === 'utya' ? await import('./duck').then(m => m.readDuck(res)) : await res.text()
       if (!text.startsWith('{') && !text.trimStart().startsWith('{')) throw Error('TGS')
       if (text.length > 4194304) throw Error('TGS')
       cache.set(id, text)
@@ -128,7 +127,7 @@ if (import.meta.hot)
 export const Live = ({ id, size, children, label }: { id?: string; size: Size; children?: ReactNode; label: string }) => {
   const ref = useRef<HTMLSpanElement>(null)
   const enabled = useMS(s => s.anim)
-  const reduce = useReducedMotion()
+  const reduce = useMS(s => s.still)
   const play = useView(ref, !!id && enabled && !save && !reduce)
   const [state, show] = useState('')
   useEffect(() => {
@@ -226,7 +225,7 @@ export const Live = ({ id, size, children, label }: { id?: string; size: Size; c
         aria-label={label}
         className={'vector ' + size + '-vector' + (ready ? ' playing' : '')}
       />
-      {play && state === 'fallback' ? (
+      {play && state === 'fallback' && id !== 'utya' ? (
         <img
           className={size === 'model' ? 'model fallback' : 'fallback'}
           src={(local.has(id!) ? '/motion/' : '/anim/') + id + '.webp'}

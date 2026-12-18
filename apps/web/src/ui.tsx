@@ -1,3 +1,4 @@
+import { Live } from './live'
 import { stamp } from './quotes'
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { motion, useReducedMotion, useDragControls, useIsPresent } from 'framer-motion'
@@ -37,11 +38,36 @@ export const Money = ({ amt, cur = 'TON' }: { amt: string | number | bigint; cur
 export const Glass = ({ level = 1, children, cls = '' }: { level?: 1 | 2 | 3; children: ReactNode; cls?: string }) => (
   <div className={'glass l' + level + ' ' + cls}>{children}</div>
 )
-export const Empty = ({ title, action, cb }: { title: string; action: string; cb: () => void }) => (
+export const Empty = ({
+  title,
+  action,
+  cb,
+  duck = false
+}: {
+  title: string
+  action: string
+  cb: () => void
+  duck?: boolean
+}) => (
   <div className="empty">
-    <Box size={36} />
+    {duck ? (
+      <span className="utya" aria-hidden>
+        <Live id="utya" size="card" label="">
+          <img src="/utya.webp" alt="" width="128" height="128" />
+        </Live>
+      </span>
+    ) : (
+      <Box size={36} />
+    )}
     <h2>{title}</h2>
-    <p>{tr('Здесь появятся ваши данные', 'Your data will appear here')}</p>
+    <p>
+      {duck
+        ? tr(
+            'Внесите подарок из Telegram или выберите его на маркете.',
+            'Deposit a Telegram gift or pick one on the market.'
+          )
+        : tr('Здесь появятся ваши данные', 'Your data will appear here')}
+    </p>
     <button className="btn" onClick={cb}>
       {action}
     </button>
@@ -160,7 +186,7 @@ export const Swipe = ({
         dragSnapToOrigin
         onDragEnd={(_, v) => {
           if (v.offset.x > (ref.current!.clientWidth - 58) * 0.86) {
-            hpt('medium')
+            hpt('light')
             submit()
           }
         }}

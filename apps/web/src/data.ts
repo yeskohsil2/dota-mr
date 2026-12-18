@@ -17,9 +17,12 @@ type MS = {
   lng: string
   hpt: boolean
   snow: boolean
+  still: boolean
   anim: boolean
 }
+const motionPref = matchMedia('(prefers-reduced-motion: reduce)')
 export const useMS = create<MS>(() => ({
+    still: motionPref.matches,
     tab: 0,
     dir: 1,
     sheet: '',
@@ -32,19 +35,25 @@ export const useMS = create<MS>(() => ({
     hpt: localStorage.hpt !== 'off'
   })),
   set = useMS.setState
+const syncMotion = () => set({ still: motionPref.matches })
+motionPref.addEventListener('change', syncMotion)
+if (import.meta.hot) import.meta.hot.dispose(() => motionPref.removeEventListener('change', syncMotion))
 export const tr = (ru: string, en: string) => (useMS.getState().lng === 'ru' ? ru : en)
 export const open = (sheet = '', id = useMS.getState().id) => set({ sheet, id })
-export const hpt = (v: 'light' | 'medium' | 'select' | 'success' | 'error' = 'light') => {
+let lastTap = -Infinity
+export const hpt = (v: 'light' | 'select' | 'success' | 'error' = 'select') => {
   if (!useMS.getState().hpt || !tg.isVersionAtLeast('6.1')) return
   const h = tg.HapticFeedback
+  if (v === 'success' || v === 'error') return h.notificationOccurred(v)
+  const now = performance.now()
+  if (now - lastTap < 45) return
+  lastTap = now
   if (v === 'select') h.selectionChanged()
-  else if (v === 'success' || v === 'error') h.notificationOccurred(v)
   else h.impactOccurred(v)
 }
 export const nav = (tab: number) => {
   const order = [2, 3, 5, 0, 1, 4]
   set({ dir: Math.sign(order.indexOf(tab) - order.indexOf(useMS.getState().tab)), tab, sheet: '' })
-  hpt('medium')
 }
 export const err = (e: unknown) => {
   hpt('error')

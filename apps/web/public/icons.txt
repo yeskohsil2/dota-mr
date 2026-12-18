@@ -26,3 +26,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+DuckNothingFound, Telegram Web A (Ajaxy/telegram-tt), packaged as dotLottie with a static WebP preview
+https://github.com/Ajaxy/telegram-tt/blob/37a8b9bbb9e62ca712076eb5a40799ebfd5405e9/src/assets/tgs/DuckNothingFound.tgs

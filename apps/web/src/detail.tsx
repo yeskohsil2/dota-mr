@@ -5,7 +5,7 @@ import { motion } from 'framer-motion'
 import { ChevronRight, Star, Check, Heart } from 'lucide-react'
 import { WD_ST, minor, split, unit, type It } from '@/idx'
 import { stamp, source } from './quotes'
-import { open, set, act, hpt, demo, name, diff, fmt, val, type Props, nav } from './data'
+import { open, set, act, demo, name, diff, fmt, val, type Props, nav } from './data'
 import { BSheet, Money, Chart, Swipe } from './ui'
 export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) => {
   const { s } = p,
@@ -264,10 +264,7 @@ export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) =>
               <button
                 key={a}
                 className={tab === i ? 'chosen' : ''}
-                onClick={() => {
-                  pick(i)
-                  hpt('select')
-                }}
+                onClick={() => pick(i)}
               >
                 {a}
               </button>

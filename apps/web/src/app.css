@@ -48,12 +48,13 @@ a {
   cursor: pointer;
   transition:
     background 0.18s,
-    transform 0.18s,
+    transform 0.1s,
     color 0.18s;
   touch-action: manipulation;
 }
 button:active,
 .btn:active {
+  transition-duration: 60ms;
   transform: scale(0.97);
 }
 button:disabled {
@@ -200,8 +201,13 @@ header.glass {
   height: 64px;
   gap: 10px;
 }
-.bar > img {
-  width: 48px;
+.bar > .dm {
+  flex: none;
+  width: 56px;
+  aspect-ratio: 1;
+  object-fit: contain;
+  margin: 0 -4px;
+  pointer-events: none;
 }
 .brand {
   font-size: 17px;
@@ -965,6 +971,19 @@ section.stack {
   margin: 60px auto;
   text-align: center;
 }
+.empty:has(.utya) {
+  margin-top: clamp(8px, calc(30dvh - 194px), 52px);
+}
+.utya {
+  position: relative;
+  width: clamp(92px, 16dvh, 128px);
+  aspect-ratio: 1;
+  display: block;
+}
+.utya img {
+  width: 100%;
+  height: 100%;
+}
 .empty svg {
   color: var(--text-3);
 }
@@ -1033,8 +1052,8 @@ section.stack {
     height: 56px;
     gap: 7px;
   }
-  .bar > img {
-    width: clamp(32px, 10vw, 42px);
+  .bar > .dm {
+    width: clamp(40px, 12vw, 50px);
   }
   .brand {
     font-size: 13px;
