@@ -2,42 +2,49 @@ import { expect, it, vi } from 'vitest'
 import { GrammyError, InputFile, type Context } from 'grammy'
 import { welcome } from '../apps/bot/start'
 const WEB_URL = 'https://example.org'
-const setup = () => {
-  const replyWithVideo = vi.fn().mockResolvedValue({ video: { file_id: 'cached' } })
+const setup = (type = 'private') => {
+  const sendRichMessage = vi
+    .fn()
+    .mockResolvedValue({ rich_message: { blocks: [{ type: 'video', video: { file_id: 'cached' } }] } })
   const ctx = {
     from: { id: 42, first_name: '<Alex & Bob>' },
-    chat: { type: 'private' },
-    replyWithVideo
+    chat: { type, id: 77 },
+    api: { sendRichMessage }
   } as unknown as Context
-  const start = welcome({ WEB_URL, SUPPORT: 'help_dm' })
-  return { replyWithVideo, run: () => start(ctx) }
+  const start = welcome({ WEB_URL, SUPPORT: '@help_dm' })
+  return { sendRichMessage, run: () => start(ctx) }
 }
-it('sends the banner with an escaped mention, buttons and reusable file id', async () => {
-  const { replyWithVideo, run } = setup()
+it('embeds the video, mention and two button rows in one rich message', async () => {
+  const { sendRichMessage, run } = setup()
   await run()
-  const [file, msg] = replyWithVideo.mock.calls[0]
-  expect(file).toBeInstanceOf(InputFile)
-  expect(msg.parse_mode).toBe('HTML')
-  expect(msg.caption).toContain('<a href="tg://user?id=42">&lt;Alex &amp; Bob&gt;</a>')
-  expect(msg.caption).toContain('<tg-emoji emoji-id="5271994423658459676">🎅</tg-emoji>')
-  expect(msg.reply_markup.inline_keyboard).toEqual([
-    [{ text: 'Играть', web_app: { url: WEB_URL }, icon_custom_emoji_id: '5188481279963715781' }],
-    [
-      { text: 'Поддержка', url: 'https://t.me/help_dm', icon_custom_emoji_id: '5235711188481883685' },
-      { text: 'Канал', url: 'https://t.me/dmrkt_news', icon_custom_emoji_id: '5256244623965204397' }
-    ]
-  ])
+  expect(sendRichMessage).toHaveBeenCalledTimes(1)
+  const [id, { html, media }] = sendRichMessage.mock.calls[0]
+  expect(id).toBe(77)
+  expect(media).toEqual([{ id: 'winter', media: { type: 'video', media: expect.any(InputFile), supports_streaming: true } }])
+  expect(html).toContain('<video src="tg://video?id=winter"></video>')
+  expect(html).toContain('<a href="tg://user?id=42">&lt;Alex &amp; Bob&gt;</a>')
+  expect(html).toContain('<tg-emoji emoji-id="5271994423658459676">🎅</tg-emoji>')
+  expect(html.match(/<tg-button-row>/g)).toHaveLength(2)
+  expect(html).toContain(
+    'type="web_app" style="danger" url="https://example.org"><tg-emoji emoji-id="5188481279963715781">🎮</tg-emoji> Играть'
+  )
+  expect(html).toContain('url="https://t.me/help_dm"><tg-emoji emoji-id="5235711188481883685">💬</tg-emoji> Поддержка')
+  expect(html).toContain('url="https://t.me/dmrkt_news"><tg-emoji emoji-id="5256244623965204397">📢</tg-emoji> Канал')
   await run()
-  expect(replyWithVideo.mock.calls[1][0]).toBe('cached')
+  expect(sendRichMessage.mock.calls[1][1].media[0].media.media).toBe('cached')
 })
-it('retries without custom emoji when Telegram refuses them', async () => {
-  const { replyWithVideo, run } = setup()
-  replyWithVideo.mockRejectedValueOnce(
-    new GrammyError('error', { ok: false, error_code: 400, description: 'CUSTOM_EMOJI_INVALID' }, 'sendVideo', {})
+it('uses a URL outside private chats', async () => {
+  const { sendRichMessage, run } = setup('group')
+  await run()
+  expect(sendRichMessage.mock.calls[0][1].html).toContain('type="url" style="danger" url="https://example.org"')
+})
+it('keeps all three rich buttons when Telegram refuses custom emoji', async () => {
+  const { sendRichMessage, run } = setup()
+  sendRichMessage.mockRejectedValueOnce(
+    new GrammyError('error', { ok: false, error_code: 400, description: 'CUSTOM_EMOJI_INVALID' }, 'sendRichMessage', {})
   )
   await run()
-  const [, msg] = replyWithVideo.mock.calls[1]
-  expect(msg.caption).not.toContain('tg-emoji')
-  expect(JSON.stringify(msg.reply_markup)).not.toContain('icon_custom_emoji_id')
-  expect(msg.reply_markup.inline_keyboard.flat()).toHaveLength(3)
+  const { html } = sendRichMessage.mock.calls[1][1]
+  expect(html).not.toContain('tg-emoji')
+  expect(html.match(/<tg-button type=/g)).toHaveLength(3)
 })
