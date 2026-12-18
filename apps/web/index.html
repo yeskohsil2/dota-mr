@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#08080a" />
     <link rel="icon" href="/icon.png" />
-    <link rel="preload" href="/logo.svg" as="image" />
+    <link rel="preload" href="/dm-still.webp" as="image" />
     <title>Dota Market</title>
     <style>
       body {
@@ -60,16 +60,15 @@
       }
       #boot .boot-logo {
         position: relative;
-        margin-bottom: 18px;
+        margin: -30px 0 -8px;
+        width: 136px;
+        height: 136px;
         filter: drop-shadow(0 6px 24px #e5322d33);
       }
-      #boot .boot-logo img {
+      #boot .boot-logo > * {
         display: block;
-      }
-      #boot .boot-logo svg {
-        position: absolute;
-        inset: -9px 0 auto;
         width: 100%;
+        height: 100%;
       }
       #boot .rail {
         position: relative;
@@ -145,7 +144,6 @@
       }
       #boot.dry::before,
       #boot.dry::after,
-      #boot.dry .boot-logo svg,
       #boot.dry .rail::after {
         display: none;
       }
@@ -168,20 +166,7 @@
   <body>
     <div id="boot" role="status">
       <div class="boot-logo">
-        <img src="/logo.svg" width="126" height="72" alt="" />
-        <svg aria-hidden="true" viewBox="0 0 126 22">
-          <defs>
-            <linearGradient id="cap" x2="0" y2="1">
-              <stop stop-color="#fff" />
-              <stop offset=".6" stop-color="#eff4fd" />
-              <stop offset="1" stop-color="#afc1d7" />
-            </linearGradient>
-          </defs>
-          <path
-            fill="url(#cap)"
-            d="M10 14Q10 7 17 7Q24 0 33 5Q40 4 45 9Q54 11 55 16Q49 12 39 13C32 13 37 19 33 19S32 13 27 13Q17 12 10 14ZM59 12Q63 7 68 8Q77 4 83 12ZM97 16Q101 7 108 8Q113 2 120 6Q127 6 126 14Q123 12 120 14C117 17 116 18 115 15Q114 12 110 13Z"
-          />
-        </svg>
+        <img src="/dm-still.webp" width="136" height="136" alt="" />
       </div>
       <span>DOTA MARKET</span>
       <div class="rail"><progress aria-label="Загрузка"></progress><i aria-hidden="true"></i></div>
@@ -189,6 +174,23 @@
     </div>
     <script>
       if (localStorage.snow === 'off') document.getElementById('boot').classList.add('dry')
+      else if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const img = document.querySelector('#boot .boot-logo img')
+        const video = document.createElement('video')
+        const fallback = () => {
+          img.src = '/dm-snow.webp'
+          if (video.isConnected) video.replaceWith(img)
+        }
+        if (/iPad|iPhone|iPod|Version\/.*Safari/.test(navigator.userAgent) || !video.canPlayType('video/webm; codecs="vp9"')) fallback()
+        else {
+          video.muted = video.loop = video.playsInline = true
+          video.setAttribute('aria-hidden', 'true')
+          video.poster = img.src
+          video.src = '/dm-snow.webm'
+          img.replaceWith(video)
+          video.play().catch(fallback)
+        }
+      }
       if (localStorage.lng === 'en') {
         document.querySelector('#boot .readout span').textContent = 'Loading'
         document.querySelector('#boot progress').setAttribute('aria-label', 'Loading')

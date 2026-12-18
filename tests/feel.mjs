@@ -29,15 +29,21 @@ try {
       }
     }
   })
-  await p.route('**/*', r => {
+  let ready
+  const boot = new Promise(resolve => { ready = resolve })
+  await p.route('**/*', async r => {
     const u = new URL(r.request().url())
     if (u.hostname !== '127.0.0.1') return r.abort()
     if (!u.pathname.startsWith('/api/')) return r.continue()
+    if (u.pathname.endsWith('auth')) await boot
     return r.fulfill({ json: u.pathname.endsWith('auth') ? { token: 'test', accepted: true } : snap })
   })
   await p.goto('http://127.0.0.1:5187/#tgWebAppData=auth_date%3D1&tgWebAppVersion=7.10&tgWebAppPlatform=android', {
     waitUntil: 'domcontentloaded'
   })
+  await p.waitForFunction(() => document.querySelector('#boot video')?.currentTime > 0.15)
+  await p.screenshot({ path: '/tmp/dm-boot-check.png' })
+  ready()
   await p.waitForFunction(() => document.querySelector('video.dm')?.currentTime > 0)
   const tab = name => p.getByRole('tab', { name }).tap()
   await tab('Инвентарь')
