@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import { Catalog, GiftArt, background } from './cat'
 import { type It } from '@/idx'
-import { useMS, open, set, hpt, fmt, val, act, row, diff, name, tr, type Props, type St } from './data'
+import { useMS, nav, open, set, hpt, fmt, val, act, row, diff, name, tr, type Props, type St } from './data'
 import { BSheet, Ton, Money, Chart, Empty } from './ui'
 export const fresh = (it: It) => Date.now() - Date.parse(it.ls?.at ?? it.at) < 600000
 export const NCard = memo(({ it, p, list = false, action }: { it: It; p: Props; list?: boolean; action?: ReactNode }) => {
@@ -385,6 +385,7 @@ export const Mkt = ({ p, el }: { p: Props; el: HTMLElement | null }) => {
       }),
     [ls, f, p, sort, s]
   )
+  const available = s.items.some(it => it.ls && ['LISTED', 'RESERVED'].includes(it.ls.status))
   const clear = () => {
     apply(defaults)
     set({ col: '' })
@@ -496,7 +497,24 @@ export const Mkt = ({ p, el }: { p: Props; el: HTMLElement | null }) => {
               ))}
             </div>
           </div>
-          {!sorted.length && <Empty title="Ничего не найдено" action="Сбросить фильтры" cb={clear} />}
+          {!sorted.length &&
+            (available || query || fav || col || f !== defaults ? (
+              <Empty
+                duck="search"
+                title={tr('Ничего не найдено', 'Nothing found')}
+                hint={tr('Попробуйте другой запрос или сбросьте фильтры.', 'Try a different search or reset the filters.')}
+                action={tr('Сбросить фильтры', 'Reset filters')}
+                cb={clear}
+              />
+            ) : (
+              <Empty
+                duck="market"
+                title={tr('Пока нет лотов', 'No listings yet')}
+                hint={tr('Выставьте подарок из инвентаря первым.', 'Be the first to list a gift.')}
+                action={tr('В инвентарь', 'Inventory')}
+                cb={() => nav(1)}
+              />
+            ))}
           <Grid p={p} el={el} sorted={sorted} list={list} />
           <AnimatePresence>{sheet === 'filters' && <Filter f={f} apply={apply} p={p} ls={ls} />}</AnimatePresence>
         </>

@@ -14,7 +14,7 @@ try {
     dep: [],
     off: [],
     wd: [],
-    bal: { TON: '0', XTR: '0' },
+    bal: { TON: '12500000000', XTR: '240' },
     bp: 500,
     rate: 180,
     usd: 3,
@@ -30,7 +30,9 @@ try {
     }
   })
   let ready
-  const boot = new Promise(resolve => { ready = resolve })
+  const boot = new Promise(resolve => {
+    ready = resolve
+  })
   await p.route('**/*', async r => {
     const u = new URL(r.request().url())
     if (u.hostname !== '127.0.0.1') return r.abort()
@@ -46,26 +48,56 @@ try {
   ready()
   await p.waitForFunction(() => document.querySelector('video.dm')?.currentTime > 0)
   const tab = name => p.getByRole('tab', { name }).tap()
+  const pack = (id, scope = '') => p.locator(scope + ' [data-pack="' + id + '"] .playing canvas').waitFor()
+  await pack('ton', 'header')
+  await pack('market')
+  await p.waitForTimeout(350)
+  await p.screenshot({ path: '/tmp/dm-market.png' })
   await tab('Инвентарь')
-  await p.locator('.utya .playing canvas').waitFor()
-  const frame = () => p.locator('.utya canvas').evaluate(el => el.toDataURL())
+  await pack('utya')
+  const frame = () => p.locator('[data-pack=utya] canvas').evaluate(el => el.toDataURL())
   const first = await frame()
   await p.waitForTimeout(520)
   assert.notEqual(first, await frame())
   assert.deepEqual(await p.evaluate(() => window.taps), [{ type: 'selection_change' }])
   await p.screenshot({ path: '/tmp/dm-inv.png' })
   await p.getByRole('button', { name: 'Профиль' }).tap()
+  await pack('ton', 'main .big')
+  await p.waitForTimeout(300)
+  await pack('stars', 'main .big')
+  await p.waitForTimeout(350)
+  await p.screenshot({ path: '/tmp/dm-profile.png' })
+  await p.locator('main').getByRole('button', { name: 'Пополнить' }).tap()
+  await pack('ton', '.sheet .chip')
+  await pack('stars', '.sheet .chip')
+  await p.keyboard.press('Escape')
+  await p.locator('.sheet').waitFor({ state: 'detached' })
   await p.getByText('Вибрация', { exact: false }).first().tap()
   await p.waitForTimeout(150)
   const before = await p.evaluate(() => window.taps.length)
   await tab('Главная')
   await p.waitForTimeout(350)
   assert.equal(await p.evaluate(() => window.taps.length), before)
+  await pack('home')
+  await p.waitForTimeout(300)
+  await pack('stars', 'main .big')
+  await tab('Маркет')
+  await p.locator('.search input').fill('Test')
+  await pack('search')
+  for (const [title, id] of [
+    ['Продать', 'sell'],
+    ['Активность', 'events']
+  ]) {
+    await p.getByRole('button', { name: 'Другое' }).tap()
+    await p.getByRole('dialog').getByRole('button', { name: title }).tap()
+    await pack(id)
+  }
   await p.emulateMedia({ reducedMotion: 'reduce' })
   await p.locator('img.dm[src="/dm-still.webp"]').waitFor()
   await tab('Инвентарь')
-  await p.locator('.utya img').waitFor()
-  assert.equal(await p.locator('.utya canvas').count(), 0)
+  await p.locator('[data-pack=utya] img').waitFor()
+  await p.locator('[data-pack=events]').waitFor({ state: 'detached' })
+  assert.equal(await p.locator('[data-pack=utya] canvas').count(), 0)
   console.log('Logo, animated sticker, single tap, haptics off, reduced motion OK')
 } finally {
   await b.close()

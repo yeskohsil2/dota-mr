@@ -6,7 +6,7 @@ import { ChevronRight, Star, Check, Heart } from 'lucide-react'
 import { WD_ST, minor, split, unit, type It } from '@/idx'
 import { stamp, source } from './quotes'
 import { open, set, act, demo, name, diff, fmt, val, type Props, nav } from './data'
-import { BSheet, Money, Chart, Swipe } from './ui'
+import { BSheet, Sticker, Money, Chart, Swipe } from './ui'
 export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) => {
   const { s } = p,
     l = it.ls,
@@ -261,11 +261,7 @@ export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) =>
           </div>
           <div className="row seg scroll">
             {['Предложения', 'Сделки', 'Владельцы'].map((a, i) => (
-              <button
-                key={a}
-                className={tab === i ? 'chosen' : ''}
-                onClick={() => pick(i)}
-              >
+              <button key={a} className={tab === i ? 'chosen' : ''} onClick={() => pick(i)}>
                 {a}
               </button>
             ))}
@@ -279,7 +275,10 @@ export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) =>
                 </div>
               ))
             ) : (
-              <small>Пока нет предложений</small>
+              <div className="quiet">
+                <Sticker id="offers" small />
+                <small>Пока нет предложений</small>
+              </div>
             )
           ) : hist.length ? (
             hist.map(v => (

@@ -29,3 +29,9 @@ SOFTWARE.
 
 DuckNothingFound, Telegram Web A (Ajaxy/telegram-tt), packaged as dotLottie with a static WebP preview
 https://github.com/Ajaxy/telegram-tt/blob/37a8b9bbb9e62ca712076eb5a40799ebfd5405e9/src/assets/tgs/DuckNothingFound.tgs
+market · https://github.com/Ajaxy/telegram-tt/blob/37a8b9bbb9e62ca712076eb5a40799ebfd5405e9/src/assets/tgs/settings/Experimental.tgs
+search · https://github.com/Ajaxy/telegram-tt/blob/37a8b9bbb9e62ca712076eb5a40799ebfd5405e9/src/assets/tgs/SearchingDuck.tgs
+sell · https://github.com/Ajaxy/telegram-tt/blob/37a8b9bbb9e62ca712076eb5a40799ebfd5405e9/src/assets/tgs/BannedDuck.tgs
+events · https://github.com/Ajaxy/telegram-tt/blob/37a8b9bbb9e62ca712076eb5a40799ebfd5405e9/src/assets/tgs/settings/UtyanDisappear.tgs
+home · https://github.com/Ajaxy/telegram-tt/blob/37a8b9bbb9e62ca712076eb5a40799ebfd5405e9/src/assets/tgs/settings/DuckCake.tgs
+offers · https://github.com/Ajaxy/telegram-tt/blob/37a8b9bbb9e62ca712076eb5a40799ebfd5405e9/src/assets/tgs/settings/DiscussionGroupsDucks.tgs

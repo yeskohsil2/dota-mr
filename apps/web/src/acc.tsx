@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Wallet, Copy, Check, Star, ArrowDownToLine, ChevronRight, ExternalLink, Box } from 'lucide-react'
 import { WD_ST, unit, minor, split, type Cmd } from '@/idx'
 import { api, set, useMS, demo, act, err, refresh, fmt, tr, open, nav, name, row, val, type Props } from './data'
-import { Avatar, Money, Glass, BSheet, Empty, Chart, Swipe } from './ui'
+import { Avatar, Money, Sticker, Glass, BSheet, Empty, Chart, Swipe } from './ui'
 import { NCard } from './mkt'
 import { toast } from '@yusufceng1z/ding-react'
 export const short = (v: string) => v.slice(0, 6) + '…' + v.slice(-4)
@@ -64,7 +64,10 @@ export const Funds = ({ p, sheet }: { p: Props; sheet: string }) => {
     return (
       <BSheet title="TON Connect">
         <p className="break-all">{s.address ?? w?.account.address}</p>
-        <h2>{data?.amount} TON</h2>
+        <h2 className="row">
+          <Sticker id="ton" />
+          {data?.amount} TON
+        </h2>
         <button className="btn" onClick={() => unlink().catch(err)}>
           Отключить кошелёк
         </button>
@@ -89,6 +92,7 @@ export const Funds = ({ p, sheet }: { p: Props; sheet: string }) => {
         <div className="row">
           {(['TON', 'XTR'] as const).map(v => (
             <button key={v} className={'chip ' + (cur === v ? 'active' : '')} onClick={() => choose(v)}>
+              <Sticker id={v === 'XTR' ? 'stars' : 'ton'} />
               {v === 'XTR' ? 'Stars' : v}
             </button>
           ))}
@@ -111,7 +115,7 @@ export const Funds = ({ p, sheet }: { p: Props; sheet: string }) => {
             <WalletBtn p={p} />
           ) : (
             <button className="btn" disabled={amt === '0'} onClick={() => pay().catch(err)}>
-              {cash ? 'Запросить вывод' : 'Пополнить'} <Money amt={amt} cur={cur} />
+              {cash ? 'Запросить вывод' : 'Пополнить'} <Money coin amt={amt} cur={cur} />
             </button>
           )}
         </>
@@ -157,8 +161,8 @@ export const Acc = ({ p }: { p: Props }) => {
           <WalletBtn p={p} />
         </div>
         <div className="row big">
-          <Money amt={s.bal.TON} />
-          <Money amt={s.bal.XTR} cur="XTR" />
+          <Money coin amt={s.bal.TON} />
+          <Money coin amt={s.bal.XTR} cur="XTR" />
         </div>
         <div className="row">
           <button className="btn" onClick={() => open('dep')}>
@@ -422,7 +426,24 @@ export const Inventory = ({ p, sell = false }: { p: Props; sell?: boolean }) => 
         </>
       ) : (
         <>
-          {!items.length && <Empty duck title="Нет подарков" action="В маркет" cb={() => nav(0)} />}
+          {!items.length && (
+            <Empty
+              duck={sell ? 'sell' : 'utya'}
+              title={sell ? tr('Нет подарков для продажи', 'Nothing to sell') : tr('Нет подарков', 'No gifts')}
+              hint={
+                sell
+                  ? tr('Можно продать свободные подарки из инвентаря.', 'Only available inventory gifts can be sold.')
+                  : idx
+                    ? tr('Выберите другой раздел инвентаря.', 'Try another inventory filter.')
+                    : tr(
+                        'Внесите подарок из Telegram или выберите его на маркете.',
+                        'Deposit a Telegram gift or pick one on the market.'
+                      )
+              }
+              action={idx ? tr('Показать все', 'Show all') : tr('В маркет', 'Browse market')}
+              cb={() => (idx ? pick(0) : nav(0))}
+            />
+          )}
           <div className="owned">
             {items.map(it => (
               <NCard
@@ -522,7 +543,15 @@ export const Activity = ({ p }: { p: Props }) => {
           </button>
         ))}
       </div>
-      {!rows.length && <Empty title="Событий пока нет" action="В маркет" cb={() => nav(0)} />}
+      {!rows.length && (
+        <Empty
+          duck="events"
+          title={tr('Событий пока нет', 'No activity yet')}
+          hint={tr('Здесь появятся ваши сделки и переводы.', 'Your trades and transfers will appear here.')}
+          action={k ? tr('Все события', 'All events') : tr('В маркет', 'Browse market')}
+          cb={() => (k ? pick('') : nav(0))}
+        />
+      )}
       {rows.map((v, i) => {
         const dep = s.dep.find(a => a.id === v.id) ?? s.cash?.find(a => a.id === v.id),
           wd = s.wd.find(a => a.id === v.id),

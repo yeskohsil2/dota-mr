@@ -7,13 +7,18 @@ const save = (navigator as Navigator & { connection?: { saveData: boolean } }).c
 const cache = new Map<string, string>()
 const pending = new Map<string, Promise<string>>()
 const player = () => import('lottie-web/build/player/lottie_light_canvas')
+export type Duck = 'utya' | 'market' | 'search' | 'sell' | 'events' | 'home' | 'offers'
+export type Pack = Duck | 'ton' | 'stars'
+export const packSrc = (id: string) => (id === 'utya' ? '/utya' : '/stickers/' + id)
+const packs = new Set<string>(['utya', 'market', 'search', 'sell', 'events', 'home', 'offers', 'ton', 'stars'])
 const get = (id: string) => {
   const hit = cache.get(id) ?? pending.get(id)
   if (hit) return hit
-  const task = fetch(id === 'utya' ? '/utya.lottie' : '/anim/' + id + '.tgs', { signal: AbortSignal.timeout(8000) })
+  const packed = packs.has(id)
+  const task = fetch(packed ? packSrc(id) + '.lottie' : '/anim/' + id + '.tgs', { signal: AbortSignal.timeout(8000) })
     .then(async res => {
       if (!res.ok) throw Error('TGS')
-      const text = id === 'utya' ? await import('./duck').then(m => m.readDuck(res)) : await res.text()
+      const text = packed ? await import('./duck').then(m => m.readPack(res, id)) : await res.text()
       if (!text.startsWith('{') && !text.trimStart().startsWith('{')) throw Error('TGS')
       if (text.length > 4194304) throw Error('TGS')
       cache.set(id, text)
@@ -29,9 +34,9 @@ const get = (id: string) => {
   return task
 }
 export const warm = (id: string) => Promise.all([player(), get(id)])
-type Size = 'hero' | 'card' | 'tile' | 'model'
-const rates = { hero: 60, model: 60, card: 30, tile: 24 }
-const limits = { hero: 768, model: 512, card: 368, tile: 168 }
+type Size = 'coin' | 'hero' | 'card' | 'tile' | 'model'
+const rates = { coin: 30, hero: 60, model: 60, card: 30, tile: 24 }
+const limits = { coin: 96, hero: 768, model: 512, card: 368, tile: 168 }
 type Job = { item: AnimationItem; size: Size; start: number; next: number; failed: () => void }
 const jobs = new Set<Job>()
 const batch: Job[] = []
@@ -184,8 +189,10 @@ export const Live = ({ id, size, children, label }: { id?: string; size: Size; c
       if (!item.totalFrames || !el.querySelector('canvas')) throw Error('TGS')
       const now = performance.now()
       job = { item, size, start: now, next: now, failed: fail }
-      jobs.add(job)
-      start()
+      if (item.totalFrames > 1) {
+        jobs.add(job)
+        start()
+      }
       let w = width,
         h = el.clientHeight
       ro = new ResizeObserver(() => {
@@ -225,7 +232,7 @@ export const Live = ({ id, size, children, label }: { id?: string; size: Size; c
         aria-label={label}
         className={'vector ' + size + '-vector' + (ready ? ' playing' : '')}
       />
-      {play && state === 'fallback' && id !== 'utya' ? (
+      {play && state === 'fallback' && !packs.has(id!) ? (
         <img
           className={size === 'model' ? 'model fallback' : 'fallback'}
           src={(local.has(id!) ? '/motion/' : '/anim/') + id + '.webp'}

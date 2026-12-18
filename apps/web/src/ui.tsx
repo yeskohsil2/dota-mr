@@ -1,10 +1,10 @@
-import { Live } from './live'
+import { Live, packSrc, type Pack, type Duck } from './live'
 import { stamp } from './quotes'
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { motion, useReducedMotion, useDragControls, useIsPresent } from 'framer-motion'
-import { LockKeyhole, ArrowRight, Box, X, Star } from 'lucide-react'
+import { LockKeyhole, ArrowRight, X, Star } from 'lucide-react'
 import { unit, type Snap } from '@/idx'
-import { open, hpt, fmt, tr } from './data'
+import { open, hpt, fmt } from './data'
 export const Ton = ({ size = 17 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" aria-label="TON">
     <circle cx="12" cy="12" r="12" fill="var(--ton)" />
@@ -17,11 +17,41 @@ export const Ton = ({ size = 17 }: { size?: number }) => (
     />
   </svg>
 )
-export const Money = ({ amt, cur = 'TON' }: { amt: string | number | bigint; cur?: string }) => {
+export const Sticker = ({ id, small = false }: { id: Pack; small?: boolean }) => {
+  const coin = id === 'ton' || id === 'stars'
+  return (
+    <span
+      className={coin ? 'coin' : small ? 'utya mini-duck' : 'utya'}
+      data-pack={id}
+      role={coin ? 'img' : undefined}
+      aria-label={coin ? (id === 'ton' ? 'TON' : 'Telegram Stars') : undefined}
+      aria-hidden={!coin}
+    >
+      <Live key={id} id={id} size={coin ? 'coin' : small ? 'model' : 'card'} label="">
+        <img src={packSrc(id) + '.webp'} alt="" />
+      </Live>
+    </span>
+  )
+}
+export const Money = ({
+  amt,
+  cur = 'TON',
+  coin = false
+}: {
+  amt: string | number | bigint
+  cur?: string
+  coin?: boolean
+}) => {
   const [a, b] = fmt(Number(amt) / unit(cur), 9).split('.')
   return (
     <span className="money">
-      {cur === 'TON' ? <Ton /> : <Star size={16} fill="var(--stars)" color="var(--stars)" />}
+      {coin ? (
+        <Sticker id={cur === 'TON' ? 'ton' : 'stars'} />
+      ) : cur === 'TON' ? (
+        <Ton />
+      ) : (
+        <Star size={16} fill="var(--stars)" color="var(--stars)" />
+      )}
       <motion.span
         style={{ display: 'inline-block' }}
         key={String(amt)}
@@ -42,32 +72,19 @@ export const Empty = ({
   title,
   action,
   cb,
-  duck = false
+  duck,
+  hint
 }: {
   title: string
   action: string
   cb: () => void
-  duck?: boolean
+  duck: Duck
+  hint: string
 }) => (
   <div className="empty">
-    {duck ? (
-      <span className="utya" aria-hidden>
-        <Live id="utya" size="card" label="">
-          <img src="/utya.webp" alt="" width="128" height="128" />
-        </Live>
-      </span>
-    ) : (
-      <Box size={36} />
-    )}
+    <Sticker id={duck} />
     <h2>{title}</h2>
-    <p>
-      {duck
-        ? tr(
-            'Внесите подарок из Telegram или выберите его на маркете.',
-            'Deposit a Telegram gift or pick one on the market.'
-          )
-        : tr('Здесь появятся ваши данные', 'Your data will appear here')}
-    </p>
+    <p>{hint}</p>
     <button className="btn" onClick={cb}>
       {action}
     </button>

@@ -10,7 +10,7 @@ import { Toaster } from '@yusufceng1z/ding-react'
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { Plus, RotateCw, ChevronRight } from 'lucide-react'
 import { liveToken, useMS, q, tg, demo, refresh, snap, stats, open, name, fmt, hpt, nav, tr, type St } from './data'
-import { Money, BSheet } from './ui'
+import { Money, BSheet, Sticker } from './ui'
 import { WalletBtn, Acc, Funds, Inventory, Activity, useProof } from './acc'
 import { NBar } from './nav'
 import { Mkt, NCard } from './mkt'
@@ -200,7 +200,7 @@ const App = () => {
           <Logo />
           <span className="brand">DOTA MARKET</span>
           <button className="balance" onClick={() => open('dep')} aria-label="Пополнить">
-            <Money amt={s.bal.TON} />
+            <Money coin amt={s.bal.TON} />
             <Plus size={15} />
           </button>
           <WalletBtn p={p} />
@@ -265,8 +265,8 @@ const App = () => {
                 <div className="glass stack">
                   <small>{tr('Баланс', 'Balance')}</small>
                   <div className="row big">
-                    <Money amt={s.bal.TON} />
-                    <Money amt={s.bal.XTR} cur="XTR" />
+                    <Money coin amt={s.bal.TON} />
+                    <Money coin amt={s.bal.XTR} cur="XTR" />
                   </div>
                   <div className="row">
                     <button className="btn" onClick={() => open('dep')}>
@@ -290,7 +290,12 @@ const App = () => {
                       <NCard key={it.id} it={it} p={p} />
                     ))}
                 </div>
-                {!st.some(v => v.n) && <p>{tr('Пока нет лотов', 'No listings yet')}</p>}
+                {!s.items.some(it => it.ls?.status === 'LISTED') && (
+                  <div className="quiet">
+                    <Sticker id="home" small />
+                    <p>{tr('Пока нет лотов', 'No listings yet')}</p>
+                  </div>
+                )}
               </section>
             ) : (
               <Acc p={p} />
