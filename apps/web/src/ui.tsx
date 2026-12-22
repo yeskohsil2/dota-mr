@@ -19,9 +19,9 @@ export const Ton = ({ size = 17 }: { size?: number }) => (
 )
 export const useWdUntil = (at?: string | null) => {
   const [, update] = useState(0)
-  const until = Date.parse(at ?? '')
+  const until = at ? Date.parse(at) : 0
   useEffect(() => {
-    if (!Number.isFinite(until)) return
+    if (!until) return
     let tm: number
     const check = () => {
       const ms = until - Date.now()

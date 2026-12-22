@@ -80,8 +80,8 @@ try {
   await clock.waitFor()
   const initial = await clock.innerText()
   assert.match(initial, /2 д. 13:16:/)
-  const slash = () => p.locator('.owned .art').evaluate(el => getComputedStyle(el, '::after').backgroundImage)
-  assert.match(await slash(), /linear-gradient/)
+  const overlay = () => p.locator('.owned .art').evaluate(el => getComputedStyle(el, '::after').backgroundImage)
+  assert.match(await overlay(), /withdraw-lock\.svg/)
   await p.waitForTimeout(1150)
   assert.notEqual(await clock.innerText(), initial)
   await p.screenshot({ path: '/tmp/hold-inv.png' })
@@ -96,10 +96,30 @@ try {
   await p.getByRole('dialog').waitFor({ state: 'detached' })
   await p.clock.fastForward(220612000)
   await clock.waitFor({ state: 'detached' })
-  assert.equal(await slash(), 'none')
+  assert.equal(await overlay(), 'none')
   await p.getByRole('button', { name: 'Вывести бесплатно' }).waitFor()
   assert.equal(acts, 0)
-  console.log('chat UI and withdrawal cooldown ok')
+  const next = await p.evaluate(() => new Date(Date.now() + 3600000).toISOString())
+  snap.items = Array.from({ length: 24 }, (_, i) => ({
+    ...snap.items[0],
+    id: 'BerryBox-' + (i + 1),
+    wdUntil: next
+  }))
+  await p.reload()
+  await p.getByRole('tab', { name: 'Инвентарь' }).click()
+  await clock.first().waitFor()
+  await p.waitForTimeout(400)
+  const before = await clock.allTextContents()
+  assert.equal(before.length, 24)
+  await p.waitForTimeout(1200)
+  const after = await clock.allTextContents()
+  assert.notEqual(before[0], after[0])
+  assert.notEqual(before[1], after[1])
+  assert.equal(before.at(-1), after.at(-1))
+  await clock.last().scrollIntoViewIfNeeded()
+  await p.waitForTimeout(1250)
+  assert.notEqual(await clock.last().textContent(), after.at(-1))
+  console.log('chat UI, withdrawal cooldown and offscreen clocks ok')
 } finally {
   await browser.close()
 }

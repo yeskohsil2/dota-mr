@@ -1,7 +1,8 @@
-import { useMemo, useState, useEffect } from 'react'
+import { useMemo, useState, useEffect, useRef } from 'react'
+import { useView } from './live'
 import { useTonConnectUI, useTonWallet } from '@tonconnect/ui-react'
 import { useQuery } from '@tanstack/react-query'
-import { Wallet, Copy, Check, Star, LockKeyhole, ArrowDownToLine, ChevronRight, ExternalLink, Box } from 'lucide-react'
+import { Wallet, Copy, Check, Star, Clock3, ArrowDownToLine, ChevronRight, ExternalLink, Box } from 'lucide-react'
 import { WD_ST, unit, minor, split, type Cmd } from '@/idx'
 import { api, set, useMS, demo, act, err, refresh, fmt, tr, open, nav, name, row, val, type Props } from './data'
 import { useWdUntil, Avatar, Money, Sticker, Glass, BSheet, Empty, Chart, Swipe } from './ui'
@@ -278,20 +279,46 @@ export const Acc = ({ p }: { p: Props }) => {
     </section>
   )
 }
+const clocks = new Set<(now: number) => void>()
+let timer = 0
+const tickClocks = () => {
+  const now = Date.now()
+  for (const tick of clocks) tick(now)
+}
+const syncClocks = () => {
+  clearInterval(timer)
+  if (document.hidden || !clocks.size) return
+  tickClocks()
+  timer = window.setInterval(tickClocks, 1000)
+}
 const WdClock = ({ at }: { at: string }) => {
+  const ref = useRef<HTMLSpanElement>(null)
+  const visible = useView(ref)
+  const until = useMemo(() => Date.parse(at), [at])
   const [now, tick] = useState(Date.now)
   useEffect(() => {
-    const tm = window.setInterval(() => tick(Date.now()), 1000)
-    return () => clearInterval(tm)
-  }, [])
-  const sec = Math.max(0, Math.ceil((Date.parse(at) - now) / 1000))
+    if (!visible) return
+    clocks.add(tick)
+    if (clocks.size === 1) {
+      document.addEventListener('visibilitychange', syncClocks)
+      syncClocks()
+    } else tick(Date.now())
+    return () => {
+      clocks.delete(tick)
+      if (!clocks.size) {
+        clearInterval(timer)
+        document.removeEventListener('visibilitychange', syncClocks)
+      }
+    }
+  }, [visible])
+  const sec = Math.max(0, Math.ceil((until - now) / 1000))
   const days = Math.floor(sec / 86400)
   const time = [Math.floor(sec / 3600) % 24, Math.floor(sec / 60) % 60, sec % 60]
     .map(v => String(v).padStart(2, '0'))
     .join(':')
   return (
-    <span className="wd-clock">
-      <LockKeyhole size={14} />
+    <span className="wd-clock" ref={ref}>
+      <Clock3 size={14} />
       <time dateTime={at}>
         {days ? days + tr(' д. ', 'd ') : ''}
         {time}

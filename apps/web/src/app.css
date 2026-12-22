@@ -990,7 +990,7 @@ section.inventory {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(45deg, transparent calc(50% - 2px), var(--accent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 2px)), #08080a55;
+  background: #08080a45 url('/withdraw-lock.svg') center / clamp(40px, 30%, 54px) auto no-repeat;
 }
 .wd-clock {
   display: inline-flex;
