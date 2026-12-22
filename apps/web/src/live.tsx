@@ -5,6 +5,7 @@ import docs from './ready.json'
 const local = new Set(Object.values(docs))
 const save = (navigator as Navigator & { connection?: { saveData: boolean } }).connection?.saveData
 const cache = new Map<string, string>()
+let cached = 0
 const pending = new Map<string, Promise<string>>()
 const player = () => import('lottie-web/build/player/lottie_light_canvas')
 export type Duck = 'utya' | 'market' | 'search' | 'sell' | 'events' | 'home' | 'offers'
@@ -12,7 +13,13 @@ export type Pack = Duck | 'ton' | 'stars'
 export const packSrc = (id: string) => (id === 'utya' ? '/utya' : '/stickers/' + id)
 const packs = new Set<string>(['utya', 'market', 'search', 'sell', 'events', 'home', 'offers', 'ton', 'stars'])
 const get = (id: string) => {
-  const hit = cache.get(id) ?? pending.get(id)
+  const src = cache.get(id)
+  if (src) {
+    cache.delete(id)
+    cache.set(id, src)
+    return src
+  }
+  const hit = pending.get(id)
   if (hit) return hit
   const packed = packs.has(id)
   const task = fetch(packed ? packSrc(id) + '.lottie' : '/anim/' + id + '.tgs', { signal: AbortSignal.timeout(8000) })
@@ -22,10 +29,11 @@ const get = (id: string) => {
       if (!text.startsWith('{') && !text.trimStart().startsWith('{')) throw Error('TGS')
       if (text.length > 4194304) throw Error('TGS')
       cache.set(id, text)
-      let size = 0
-      for (const [key, src] of [...cache].reverse()) {
-        size += src.length
-        if (size > 6000000) cache.delete(key)
+      cached += text.length
+      while (cached > 6000000) {
+        const key = cache.keys().next().value!
+        cached -= cache.get(key)!.length
+        cache.delete(key)
       }
       return text
     })
@@ -37,7 +45,7 @@ export const warm = (id: string) => Promise.all([player(), get(id)])
 type Size = 'coin' | 'hero' | 'card' | 'tile' | 'model'
 const rates = { coin: 30, hero: 60, model: 60, card: 30, tile: 24 }
 const limits = { coin: 96, hero: 768, model: 512, card: 368, tile: 168 }
-type Job = { item: AnimationItem; size: Size; start: number; next: number; failed: () => void }
+type Job = { front: boolean; item: AnimationItem; size: Size; start: number; next: number; failed: () => void }
 const jobs = new Set<Job>()
 const batch: Job[] = []
 const queue = new Set<() => void>()
@@ -49,7 +57,7 @@ const start = () => {
 const tick = (now: number) => {
   raf = 0
   if (rolling || document.hidden) return
-  const end = performance.now() + (document.body.classList.contains('lite') ? 4 : 7)
+  const end = performance.now() + (document.body.classList.contains('lite') ? 3 : 5)
   const overlay = !!useMS.getState().sheet
   const init = queue.values().next().value
   if (init) {
@@ -62,11 +70,11 @@ const tick = (now: number) => {
   for (const job of jobs) batch.push(job)
   for (const job of batch) {
     const { size, item } = job
-    if (size === 'card' && overlay) continue
+    if (overlay && !job.front) continue
     active = true
     if (now + 0.7 < job.next) continue
     if ((size === 'tile' || size === 'card') && performance.now() > end) continue
-    if (size === 'tile' && ++tiles > 6) continue
+    if (size === 'tile' && ++tiles > 4) continue
     const fps = Math.min(item.frameRate, rates[size])
     job.next = Math.max(now + 500 / fps, job.next + 1000 / fps)
     try {
@@ -188,7 +196,7 @@ export const Live = ({ id, size, children, label }: { id?: string; size: Size; c
       item.goToAndStop(0, true)
       if (!item.totalFrames || !el.querySelector('canvas')) throw Error('TGS')
       const now = performance.now()
-      job = { item, size, start: now, next: now, failed: fail }
+      job = { front: !!el.closest('.veil'), item, size, start: now, next: now, failed: fail }
       if (item.totalFrames > 1) {
         jobs.add(job)
         start()

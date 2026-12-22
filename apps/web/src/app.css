@@ -296,6 +296,16 @@ main {
   align-items: center;
   font-weight: 600;
 }
+.amount {
+  display: inline-block;
+  animation: price-in 180ms ease-out;
+}
+.rolling .amount {
+  animation: none;
+}
+@keyframes price-in {
+  from { transform: translateY(4px); opacity: .65; }
+}
 @keyframes tape {
   to {
     transform: translateX(-50%);
@@ -431,6 +441,7 @@ button.chosen {
   gap: 10px;
 }
 .card {
+  contain: layout paint;
   min-width: 0;
   border-radius: 24px;
   overflow: hidden;
@@ -751,7 +762,13 @@ button.chosen {
 .sheet > * {
   flex-shrink: 0;
 }
+.veil:has(.sheet.full) {
+  background: #08080ad9;
+  backdrop-filter: none;
+}
 .sheet.full {
+  background: #141417;
+  backdrop-filter: none;
   height: 100%;
   max-height: 100%;
 }
@@ -1301,6 +1318,7 @@ section.inventory {
   scrollbar-width: thin;
 }
 .tile {
+  contain: layout paint;
   position: relative;
   padding: 8px 3px 10px;
   display: flex;
@@ -1391,7 +1409,11 @@ section.inventory {
 }
 .rolling .ticker > div,
 .rolling .flurry i,
-.app:has(.veil) .ticker > div {
+.app:has(.veil) .ticker > div,
+.app:has(.veil) .dm > i::before,
+.app:has(.veil) .dm > i::after,
+.rolling .dm > i::before,
+.rolling .dm > i::after {
   animation-play-state: paused;
 }
 .swatch {

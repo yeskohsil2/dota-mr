@@ -4,7 +4,7 @@ const b = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['-
 try {
   const p = await b.newPage({ viewport: { width: 390, height: 844 } })
   await p.addInitScript(() => {
-    localStorage.dmConsent = '1.0'
+    localStorage.dmConsent = '1.2'
   })
   const url = process.env.URL ?? 'http://localhost:5173'
   p.setDefaultTimeout(6000)

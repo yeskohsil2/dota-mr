@@ -105,9 +105,9 @@ export const NCard = memo(({ it, p, list = false, action }: { it: It; p: Props; 
       {action ??
         (l && (
           <div className="price">
-            <motion.span className={flash} key={l.pr} initial={{ y: 3 }} animate={{ y: 0 }}>
+            <span className={flash}>
               <Money amt={l.pr} cur={l.cur} />
-            </motion.span>
+            </span>
             <button
               className="buy"
               disabled={l.status === 'RESERVED' && l.buyer !== s.u.id}
@@ -339,7 +339,7 @@ const Grid = memo(({ p, el, sorted, list }: { p: Props; el: HTMLElement | null; 
     count: Math.ceil(sorted.length / n),
     getScrollElement: () => el,
     estimateSize: () => size,
-    overscan: 2,
+    overscan: list ? 2 : 1,
     scrollMargin: ref.current?.offsetTop ?? 0
   })
   useEffect(() => {
@@ -364,8 +364,10 @@ const Grid = memo(({ p, el, sorted, list }: { p: Props; el: HTMLElement | null; 
     </div>
   )
 })
-export const Mkt = ({ p, el }: { p: Props; el: HTMLElement | null }) => {
-  const { sheet, col } = useMS(),
+export const Mkt = memo(({ p, el }: { p: Props; el: HTMLElement | null }) => {
+  useMS(s => s.lng)
+  const sheet = useMS(s => s.sheet),
+    col = useMS(s => s.col),
     { s, st } = p,
     [search, find] = useState(''),
     [fav, like] = useState(false),
@@ -374,18 +376,19 @@ export const Mkt = ({ p, el }: { p: Props; el: HTMLElement | null }) => {
     [sort, order] = useState(2),
     [f, apply] = useState(defaults)
   const query = search.trim().toLowerCase()
+  const liked = useMemo(() => (fav ? new Set(s.fav) : null), [fav, s.fav])
   const ls = useMemo(
     () =>
       s.items.filter(
         it =>
           it.ls &&
           ['LISTED', 'RESERVED'].includes(it.ls.status) &&
-          (!fav || s.fav.includes(it.id)) &&
+          (!liked || liked.has(it.id)) &&
           (!col || it.cId === col) &&
           (!query ||
             [it.id, name(it.cId), '#' + it.id.split('-')[1], it.attr.flat()].join(' ').toLowerCase().includes(query))
       ),
-    [s, fav, col, query]
+    [s.items, liked, col, query]
   )
   const sorted = useMemo(
     () =>
@@ -533,4 +536,4 @@ export const Mkt = ({ p, el }: { p: Props; el: HTMLElement | null }) => {
       )}
     </>
   )
-}
+})

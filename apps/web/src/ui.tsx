@@ -43,7 +43,7 @@ export const Sticker = ({ id, small = false }: { id: Pack; small?: boolean }) =>
       aria-label={coin ? (id === 'ton' ? 'TON' : 'Telegram Stars') : undefined}
       aria-hidden={!coin}
     >
-      <Live key={id} id={id} size={coin ? 'coin' : small ? 'model' : 'card'} label="">
+      <Live key={id} id={id} size={coin ? 'coin' : 'model'} label="">
         <img src={packSrc(id) + '.webp'} alt="" />
       </Live>
     </span>
@@ -68,16 +68,10 @@ export const Money = ({
       ) : (
         <Star size={16} fill="var(--stars)" color="var(--stars)" />
       )}
-      <motion.span
-        style={{ display: 'inline-block' }}
-        key={String(amt)}
-        initial={{ y: 4, opacity: 0.65 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.18 }}
-      >
+      <span className="amount" key={String(amt)}>
         {a}
         {b && <em>.{b}</em>}
-      </motion.span>
+      </span>
     </span>
   )
 }

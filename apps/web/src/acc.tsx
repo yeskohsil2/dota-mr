@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect, useRef } from 'react'
+import { memo, useMemo, useState, useEffect, useRef } from 'react'
 import { useView } from './live'
 import { useTonConnectUI, useTonWallet } from '@tonconnect/ui-react'
 import { useQuery } from '@tanstack/react-query'
@@ -350,9 +350,10 @@ const WdLabel = ({ free, held }: { free: boolean; held: boolean }) => {
     </>
   )
 }
-export const Inventory = ({ p, sell = false }: { p: Props; sell?: boolean }) => {
+export const Inventory = memo(({ p, sell = false }: { p: Props; sell?: boolean }) => {
+  useMS(s => s.lng)
   const { s, st } = p,
-    { sel } = useMS(),
+    sel = useMS(s => s.sel),
     [idx, pick] = useState(0),
     [a, edit] = useState(''),
     [cur, choose] = useState<Cmd['cur']>('TON'),
@@ -565,11 +566,22 @@ export const Inventory = ({ p, sell = false }: { p: Props; sell?: boolean }) => 
       )}
     </section>
   )
-}
-export const Activity = ({ p }: { p: Props }) => {
+})
+export const Activity = memo(({ p }: { p: Props }) => {
+  useMS(s => s.lng)
   const { s } = p,
     [k, pick] = useState(''),
     [id, detail] = useState('')
+  const index = useMemo(() => {
+    const items = new Map(s.items.map(it => [it.id, it]))
+    for (const it of s.items) if (it.ls) items.set(it.ls.id, it)
+    return {
+      items,
+      history: new Map(s.hist.map(h => [h.id, h.nId])),
+      deposits: new Map([...(s.cash ?? []), ...s.dep].map(d => [d.id, d])),
+      withdrawals: new Map(s.wd.map(w => [w.id, w]))
+    }
+  }, [s.items, s.hist, s.cash, s.dep, s.wd])
   const labels: Record<string, string> = {
     buy: 'Покупка',
     sold: 'Продажа',
@@ -610,19 +622,17 @@ export const Activity = ({ p }: { p: Props }) => {
         />
       )}
       {rows.map((v, i) => {
-        const dep = s.dep.find(a => a.id === v.id) ?? s.cash?.find(a => a.id === v.id),
-          wd = s.wd.find(a => a.id === v.id),
-          it = s.items.find(
-            a =>
-              a.id === v.body.ids[0] || a.ls?.id === v.body.ids[0] || a.id === s.hist.find(h => h.id === v.body.ids[0])?.nId
-          )
+        const dep = index.deposits.get(v.id),
+          wd = index.withdrawals.get(v.id),
+          key = v.body.ids[0],
+          it = index.items.get(key) ?? index.items.get(index.history.get(key) ?? '')
         const pending = (dep && !dep.hash) || (wd && wd.status !== 'WITHDRAWN'),
           bad = wd && ['REFUNDED', 'REVIEW', 'EXPIRED', 'FAILED'].includes(wd.status)
         return (
           <div key={v.id}>
             {(!i || date(rows[i - 1].at) !== date(v.at)) && <small>{date(v.at)}</small>}
             <button className="line" onClick={() => detail(id === v.id ? '' : v.id)}>
-              {it ? <img className="avatar" src={it.img} /> : <Box />}
+              {it ? <img className="avatar" loading="lazy" decoding="async" src={it.img} /> : <Box />}
               <div className="mr-auto text-left">
                 {labels[v.op]}
                 <br />
@@ -649,4 +659,4 @@ export const Activity = ({ p }: { p: Props }) => {
       })}
     </section>
   )
-}
+})

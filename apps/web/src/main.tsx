@@ -49,7 +49,11 @@ const Ticker = memo(({ st }: { st: St }) => (
   </div>
 ))
 const App = () => {
-  const { tab, dir, sheet, id } = useMS(),
+  useMS(s => s.lng)
+  const tab = useMS(s => s.tab),
+    dir = useMS(s => s.dir),
+    sheet = useMS(s => s.sheet),
+    id = useMS(s => s.id),
     [el, ref] = useState<HTMLElement | null>(null),
     [hide, fade] = useState(false),
     [scroll, glass] = useState(false),
@@ -84,7 +88,7 @@ const App = () => {
       }
       ws.onmessage = () => {
         wait = 1200
-        if (!timer)
+        if (!timer && !document.hidden)
           timer = window.setTimeout(() => {
             timer = 0
             refresh()
@@ -142,7 +146,7 @@ const App = () => {
       </section>
     )
   const { st } = p,
-    it = s.items.find(v => v.id === id)
+    it = sheet && id ? s.items.find(v => v.id === id) : undefined
   return (
     <div
       className="app"

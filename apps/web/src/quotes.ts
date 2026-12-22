@@ -55,5 +55,5 @@ export const useQuotes = () => {
   const rate = useQuery({ ...cfg, queryKey: ['ton-usd'], queryFn: usd })
   return { rows: q.data, usd: rate.data, offline: q.isError }
 }
-export const stamp = (at: number) =>
-  new Date(at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+const dateFmt = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+export const stamp = (at: number) => dateFmt.format(at)

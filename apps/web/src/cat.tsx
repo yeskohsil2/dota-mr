@@ -1,7 +1,7 @@
 import { Live, useView } from './live'
 import docs from './ready.json'
 import { useReducedMotion } from 'framer-motion'
-import { useMS } from './data'
+import { useMS, q as queries } from './data'
 import { useEffect, useState, useRef, type ReactElement, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Check, Search } from 'lucide-react'
@@ -83,6 +83,36 @@ export const Pattern = ({ bg, sym, children }: { bg: string; sym: string; childr
   )
 }
 const ready: Record<string, string> = docs
+const indexes = new WeakMap<Gift[], Map<string, string>>()
+const lookup = (data: Gift[], key: string) => {
+  let index = indexes.get(data)
+  if (!index) {
+    index = new Map()
+    for (const gift of data) {
+      const prefix = norm(gift.id) + ':'
+      for (const [model, , id] of gift.models) if (id) index.set(prefix + model, id)
+    }
+    indexes.set(data, index)
+  }
+  return index.get(key)
+}
+const useModel = (key: string, play: boolean) => {
+  const [hit, set] = useState<{ key: string; id?: string }>()
+  useEffect(() => {
+    if (!play || hit?.key === key) return
+    let active = true
+    queries
+      .fetchQuery(catalog)
+      .then(data => {
+        if (active) set({ key, id: lookup(data, key) })
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [play, key, hit])
+  return hit?.key === key ? hit.id : undefined
+}
 const save = (navigator as Navigator & { connection?: { saveData: boolean } }).connection?.saveData
 const Tile = ({ id, style }: { id?: string; style: ReturnType<typeof sprite> }) => (
   <span className="swatch">
@@ -107,8 +137,8 @@ export const GiftArt = ({
   const docId = ready[it.cId + ':' + model]
   const reduce = useReducedMotion()
   const play = useView(ref, !docId && !!model && !reduce && active && !!colors[bg] && !save)
-  const { data } = useQuery({ ...catalog, enabled: play })
-  const id = docId ?? data?.find(g => norm(g.id) === norm(it.cId))?.models.find(m => m[0] === model)?.[2]
+  const resolved = useModel(norm(it.cId) + ':' + model, play)
+  const id = docId ?? resolved
   const cover = !it.img.startsWith('data:') && !it.img.startsWith('/gifts/cards/')
   const pattern = colors[bg] && (id || !cover)
   return (
