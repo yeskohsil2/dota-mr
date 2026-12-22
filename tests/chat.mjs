@@ -41,6 +41,19 @@ try {
   await p.goto('http://127.0.0.1:5187/#tgWebAppData=auth_date%3D1&tgWebAppVersion=7.10')
   const click = name => p.getByRole('button', { name, exact: true }).first().click()
   await p.getByRole('tab', { name: 'Инвентарь' }).click()
+  const grid = p.locator('.owned:has(.own)')
+  await grid.waitFor()
+  for (const width of [320, 390, 768, 1024, 1280, 360]) {
+    await p.setViewportSize({ width, height: 800 })
+    await p.waitForFunction(() => {
+      const el = document.querySelector('.owned:has(.own)')
+      const w = el.clientWidth
+      if (w !== Math.min(1220, document.documentElement.clientWidth) - 32) return false
+      const n = w >= 1080 ? 5 : w >= 830 ? 4 : w >= 570 ? 3 : 2
+      return Math.abs(el.querySelector('.card').offsetWidth - (w - 10 * (n - 1)) / n) <= 1
+    })
+    assert.equal(await grid.locator('.card').count(), 1)
+  }
   await click('Внести NFT')
   await p.getByText('Проверяем чат', { exact: false }).waitFor()
   const link = p.getByRole('link', { name: 'Открыть чат' })

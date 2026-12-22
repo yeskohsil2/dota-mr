@@ -5,7 +5,7 @@ import { Wallet, Copy, Check, Star, ArrowDownToLine, ChevronRight, ExternalLink,
 import { WD_ST, unit, minor, split, type Cmd } from '@/idx'
 import { api, set, useMS, demo, act, err, refresh, fmt, tr, open, nav, name, row, val, type Props } from './data'
 import { Avatar, Money, Sticker, Glass, BSheet, Empty, Chart, Swipe } from './ui'
-import { NCard } from './mkt'
+import { NCard, Cards } from './mkt'
 import { toast } from '@yusufceng1z/ding-react'
 export const short = (v: string) => v.slice(0, 6) + '…' + v.slice(-4)
 export const WalletBtn = ({ p }: { p: Props }) => {
@@ -325,7 +325,7 @@ export const Inventory = ({ p, sell = false }: { p: Props; sell?: boolean }) => 
     return { history, cost }
   }, [s, st, sell])
   return (
-    <section className="stack">
+    <section className="stack inventory">
       <div className="row between">
         <h1>{sell ? tr('Продать', 'Sell') : tr('Инвентарь', 'Inventory')}</h1>
         {!sell && (
@@ -444,7 +444,7 @@ export const Inventory = ({ p, sell = false }: { p: Props; sell?: boolean }) => 
               cb={() => (idx ? pick(0) : nav(0))}
             />
           )}
-          <div className="owned">
+          <Cards>
             {items.map(it => (
               <NCard
                 key={it.id}
@@ -498,7 +498,7 @@ export const Inventory = ({ p, sell = false }: { p: Props; sell?: boolean }) => 
                 }
               />
             ))}
-          </div>
+          </Cards>
           {sell && items.length > 0 && (
             <button className="btn" disabled={!sel.length} onClick={() => next(1)}>
               Продолжить · {sel.length}

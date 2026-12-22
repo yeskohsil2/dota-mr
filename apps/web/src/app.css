@@ -940,13 +940,12 @@ section.stack {
   margin: auto;
   padding: 24px 16px;
 }
+section.inventory {
+  max-width: var(--width);
+}
 .owned {
   display: grid;
   gap: 10px;
-  grid-template-columns: repeat(auto-fit, minmax(min(47%, 200px), 1fr));
-}
-.owned .card {
-  max-width: 320px;
 }
 .own {
   display: grid;

@@ -310,7 +310,7 @@ const Analytics = ({ p }: { p: Props }) => {
     </>
   )
 }
-const Grid = memo(({ p, el, sorted, list }: { p: Props; el: HTMLElement | null; sorted: It[]; list: boolean }) => {
+const useGrid = (list = false) => {
   const ref = useRef<HTMLDivElement>(null),
     [w, width] = useState(innerWidth - 32)
   useEffect(() => {
@@ -322,6 +322,18 @@ const Grid = memo(({ p, el, sorted, list }: { p: Props; el: HTMLElement | null; 
     return () => ro.disconnect()
   }, [])
   const n = list ? 1 : w >= 1080 ? 5 : w >= 830 ? 4 : w >= 570 ? 3 : 2
+  return { ref, w, n, gridTemplateColumns: 'repeat(' + n + ',minmax(0,1fr))' }
+}
+export const Cards = ({ children }: { children: ReactNode }) => {
+  const { ref, gridTemplateColumns } = useGrid()
+  return (
+    <div ref={ref} className="owned" style={{ gridTemplateColumns }}>
+      {children}
+    </div>
+  )
+}
+const Grid = memo(({ p, el, sorted, list }: { p: Props; el: HTMLElement | null; sorted: It[]; list: boolean }) => {
+  const { ref, w, n, gridTemplateColumns } = useGrid(list)
   const size = list ? 98 : (w - (n - 1) * 10) / n + (w < 570 ? 133 : 150)
   const virtual = useVirtualizer({
     count: Math.ceil(sorted.length / n),
@@ -341,7 +353,7 @@ const Grid = memo(({ p, el, sorted, list }: { p: Props; el: HTMLElement | null; 
           className="gridrow"
           style={{
             transform: 'translateY(' + (v.start - virtual.options.scrollMargin) + 'px)',
-            gridTemplateColumns: 'repeat(' + n + ',minmax(0,1fr))'
+            gridTemplateColumns
           }}
         >
           {sorted.slice(v.index * n, v.index * n + n).map(it => (

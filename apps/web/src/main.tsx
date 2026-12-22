@@ -13,7 +13,7 @@ import { liveToken, useMS, q, tg, demo, refresh, snap, stats, open, name, fmt, h
 import { Money, BSheet, Sticker } from './ui'
 import { WalletBtn, Acc, Funds, Inventory, Activity, useProof } from './acc'
 import { NBar } from './nav'
-import { Mkt, NCard } from './mkt'
+import { Mkt, NCard, Cards } from './mkt'
 import { ChatGate } from './chat'
 import { Detail } from './detail'
 import { Adm } from './adm'
@@ -133,11 +133,11 @@ const App = () => {
             <button onClick={() => refresh()}>Повторить</button>
           </div>
         ) : (
-          <div className="owned">
+          <Cards>
             {[1, 2, 3, 4].map(i => (
               <div key={i} className="skeleton" />
             ))}
-          </div>
+          </Cards>
         )}
       </section>
     )
@@ -250,7 +250,7 @@ const App = () => {
                   <h2>{tr('Новые лоты', 'Latest listings')}</h2>
                   <ChevronRight />
                 </button>
-                <div className="owned">
+                <Cards>
                   {s.items
                     .filter(v => v.ls?.status === 'LISTED')
                     .sort((a, b) => Date.parse(b.ls!.at) - Date.parse(a.ls!.at))
@@ -258,7 +258,7 @@ const App = () => {
                     .map(it => (
                       <NCard key={it.id} it={it} p={p} />
                     ))}
-                </div>
+                </Cards>
                 {!s.items.some(it => it.ls?.status === 'LISTED') && (
                   <div className="quiet">
                     <Sticker id="home" small />
