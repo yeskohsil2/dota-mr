@@ -41,3 +41,9 @@ it('Не печатает текст ошибок и неизвестные ко
   expect(reason({ ...e })).toBe('UNKNOWN')
   expect(reason(Object.assign(e, { errorMessage: 'SESSION_REVOKED' }))).toBe('SESSION_REVOKED')
 })
+it.each(['BALANCE_TOO_LOW', 'STARGIFT_TRANSFER_TOO_EARLY', 'FLOOD_WAIT_35', 'PEER_ID_INVALID'])(
+  'Показывает только код отказа %s',
+  errorMessage => {
+    expect(reason(Object.assign(new Error('private'), { errorMessage }))).toBe(errorMessage)
+  }
+)

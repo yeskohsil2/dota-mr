@@ -103,37 +103,53 @@ const start = async () => {
       if (w.status !== 'QUEUED' || (w.free ? !!w.charge : !w.charge)) return
       const it = await db.nft.findUniqueOrThrow({ where: { id: w.nId, ownerId: w.uId, status: 'PENDING' } })
       ok(it.msg)
-      let sending = false
+      let sending = false,
+        step = 'recipient',
+        cost: number | null = null
       try {
         const toId = await peer(w.uId)
         ok(toId instanceof Api.InputPeerUser && toId.userId.toString() === w.uId)
+        step = 'GetSavedStarGift'
         const stargift = new Api.InputSavedStarGiftUser({ msgId: it.msg })
         const info = await cl.invoke(new Api.payments.GetSavedStarGift({ stargift: [stargift] }))
+        step = 'verifyGift'
         const saved = info.gifts[0]
         ok(saved && saved.gift instanceof Api.StarGiftUnique && saved.gift.slug === it.id)
-        const cost = Number(saved.transferStars ?? 0)
+        step = 'transferCap'
+        cost = Number(saved.transferStars ?? 0)
         ok(cost <= env.TRANSFER_CAP)
+        step = 'GetPaymentForm'
         const invoice = new Api.InputInvoiceStarGiftTransfer({ stargift, toId })
         const form = cost ? await cl.invoke(new Api.payments.GetPaymentForm({ invoice })) : null
+        step = 'verifyPrice'
         if (form)
           ok(
             form instanceof Api.payments.PaymentFormStarGift &&
               form.invoice.currency === 'XTR' &&
               form.invoice.prices.reduce((a, v) => a + Number(v.amount), 0) === cost
           )
+        step = 'claim'
         if (!(await claimWd(id))) return
+        console.info('ub withdrawal', JSON.stringify({ id, attempt: job.attemptsMade + 1, cost, cap: env.TRANSFER_CAP }))
         sending = true
         await live()
+        step = form ? 'SendStarsForm' : 'TransferStarGift'
         if (form) {
           const paid = await cl.invoke(new Api.payments.SendStarsForm({ formId: form.formId, invoice }))
           ok(paid instanceof Api.payments.PaymentResult)
         } else await cl.invoke(new Api.payments.TransferStarGift({ stargift, toId }))
+        step = 'confirm'
         await db.$transaction([
           db.nft.update({ where: { id: it.id, ownerId: w.uId, status: 'PENDING' }, data: { status: 'WITHDRAWN' } }),
           db.withdrawal.update({ where: { id, status: 'SENDING' }, data: { status: 'WITHDRAWN' } })
         ])
         await run(notify(w.uId, 'Подарок отправлен ' + it.id))
       } catch (e) {
+        const code = reason(e)
+        console.error(
+          'ub withdrawal failed',
+          JSON.stringify({ id, attempt: job.attemptsMade + 1, step, cost, cap: env.TRANSFER_CAP, code })
+        )
         if (sending && !(e instanceof Error && 'errorMessage' in e)) {
           await db.withdrawal.update({ where: { id, status: 'SENDING' }, data: { status: 'REVIEW' } })
           await notify(cfg.ADM, 'Сверьте перевод ' + id)
@@ -142,7 +158,7 @@ const start = async () => {
         if (sending) await db.withdrawal.update({ where: { id, status: 'SENDING' }, data: { status: 'QUEUED' } })
         if (job.attemptsMade < 5) {
           if (e instanceof Error && 'seconds' in e) await new Promise(r => setTimeout(r, 1000 * (Number(e.seconds) + 1)))
-          throw new Error('Transfer rejected')
+          throw new Error(step + ' ' + code)
         }
         if (w.free) {
           if (await failFree(id)) await notify(w.uId, 'Не удалось отправить подарок. Он снова в инвентаре')
