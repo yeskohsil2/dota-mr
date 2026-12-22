@@ -1,5 +1,6 @@
+import { fileURLToPath } from 'node:url'
 import { welcome } from './start'
-import { Bot, InlineKeyboard, GrammyError } from 'grammy'
+import { Bot, InlineKeyboard, GrammyError, InputFile } from 'grammy'
 import { checkChat, chatKey } from '../api/chat'
 import { cfg } from '../api/cfg'
 import { db, rd, live, lock, ok, run, jobs, post } from '../api/db'
@@ -101,6 +102,33 @@ export const claimWd = async (id: string) => {
     data: { status: 'SENDING' }
   })
   return r.count === 1
+}
+export const holdWd = (id: string, status: 'QUEUED' | 'SENDING', wdUntil: Date) =>
+  db.$transaction(async t => {
+    await lock(t, id)
+    const w = await t.withdrawal.findUniqueOrThrow({ where: { id } })
+    if (w.status !== status || (w.free ? !!w.charge : !w.charge)) return false
+    await t.withdrawal.update({ where: { id, status }, data: { status: w.free ? 'FAILED' : 'REFUNDING' } })
+    await t.nft.update({
+      where: { id: w.nId, ownerId: w.uId, status: 'PENDING' },
+      data: { wdUntil, status: w.free ? 'HELD' : 'PENDING' }
+    })
+    return true
+  })
+export const notifyHold = async (uId: string, nId: string, until: Date, free: boolean) => {
+  if (uId !== cfg.ADM && !(await db.user.findUnique({ where: { id: uId } }))?.ntf) return
+  const at = until.toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', dateStyle: 'long', timeStyle: 'medium' })
+  const msg =
+    'Telegram установил временную блокировку NFT ' +
+    nId +
+    '. Вывод будет доступен с ' +
+    at +
+    ' МСК.\n\n' +
+    (free ? 'Подарок снова в инвентаре.' : 'Возврат Stars оформляется.')
+  await bot.api.sendMessage(uId, msg)
+  await bot.api.sendSticker(uId, new InputFile(fileURLToPath(new URL('./lock.tgs', import.meta.url))), {
+    disable_notification: true
+  })
 }
 export const failFree = (id: string) =>
   db.$transaction(async t => {

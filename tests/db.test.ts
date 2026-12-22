@@ -114,7 +114,7 @@ describe.skipIf(!process.env.TEST_DB)('PostgreSQL', async () => {
     const auth = app.jwt.sign({ sub, start, accepted: true, rev: DOC_REV }, { expiresIn: '10m' })
     const headers = { authorization: 'Bearer ' + auth, origin: 'https://localhost' }
     const { cfg } = await import('../apps/api/cfg')
-    const { bot, dispatch, hPay, failFree, claimWd } = await import('../apps/bot/idx')
+    const { bot, dispatch, hPay, failFree, claimWd, holdWd, notifyHold } = await import('../apps/bot/idx')
     const { Worker } = await import('bullmq')
     const { connection } = await import('../apps/api/db')
     let found: boolean | null = false
@@ -195,6 +195,20 @@ describe.skipIf(!process.env.TEST_DB)('PostgreSQL', async () => {
       expect(await failFree(wd.key)).toBe(true)
       expect(await failFree(wd.key)).toBe(false)
       expect(await db.ledgerEntry.count({ where: { oId: wd.key } })).toBe(0)
+      cfg.FREE_WITHDRAW = true
+      const blocked = { ...wd, key: randomUUID() }
+      await act(sub, blocked)
+      const until = new Date(Date.now() + 220610000)
+      expect(await holdWd(blocked.key, 'QUEUED', until)).toBe(true)
+      expect(await holdWd(blocked.key, 'QUEUED', until)).toBe(false)
+      expect(await db.nft.findUnique({ where: { id: gift } })).toMatchObject({ status: 'HELD', wdUntil: until })
+      await expect(act(sub, { ...wd, key: randomUUID() })).rejects.toThrow('Telegram')
+      await notifyHold(sub, gift, until, true)
+      expect(calls.some(v => v.method === 'sendSticker')).toBe(true)
+      cfg.FREE_WITHDRAW = false
+      await expect(act(sub, d('wd', gift))).rejects.toThrow('Telegram')
+      expect(link).not.toHaveBeenCalled()
+      await db.nft.update({ where: { id: gift }, data: { wdUntil: new Date(Date.now() - 1000) } })
       const paid = d('wd', gift)
       expect((await app.inject({ url: '/api/act', method: 'POST', headers, payload: paid })).json().url).toBe(
         'https://t.me/test'
@@ -291,7 +305,7 @@ describe.skipIf(!process.env.TEST_DB)('PostgreSQL', async () => {
     await expect(act(id, d('wd', nId))).rejects.toThrow()
     await expect(act(id, d('sell', nId))).rejects.toThrow()
     expect(await db.withdrawal.count({ where: { nId } })).toBe(1)
-    const { hPay, finishRefund } = await import('../apps/bot/idx')
+    const { hPay, finishRefund, holdWd } = await import('../apps/bot/idx')
     const charge = randomUUID()
     expect(await hPay(seller, wd.key, 25, charge, 'XTR')).toBe(false)
     expect(await hPay(id, wd.key, 24, charge, 'XTR')).toBe(false)
@@ -299,7 +313,11 @@ describe.skipIf(!process.env.TEST_DB)('PostgreSQL', async () => {
     await Promise.all([1, 2].map(() => hPay(id, wd.key, 25, charge, 'XTR')))
     expect(await db.ledgerEntry.count({ where: { oId: wd.key } })).toBe(2)
     expect(await hPay(id, wd.key, 25, randomUUID(), 'XTR')).toBe(false)
-    await db.withdrawal.update({ where: { id: wd.key }, data: { status: 'REFUNDING' } })
+    await db.withdrawal.update({ where: { id: wd.key }, data: { status: 'SENDING' } })
+    const until = new Date(Date.now() + 60000)
+    expect(await holdWd(wd.key, 'SENDING', until)).toBe(true)
+    expect(await db.withdrawal.findUnique({ where: { id: wd.key } })).toMatchObject({ status: 'REFUNDING' })
+    expect(await db.nft.findUnique({ where: { id: nId } })).toMatchObject({ status: 'PENDING', wdUntil: until })
     await Promise.all([finishRefund(wd.key), finishRefund(wd.key)])
     expect(await db.ledgerEntry.count({ where: { oId: wd.key } })).toBe(4)
     expect((await db.nft.findUniqueOrThrow({ where: { id: nId } })).status).toBe('HELD')

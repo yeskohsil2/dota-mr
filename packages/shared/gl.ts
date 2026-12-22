@@ -25,6 +25,7 @@ export const gl = {
   ls: 'listing',
   ord: 'order',
   wd: 'withdrawal',
+  wdUntil: 'withdrawal blocked until',
   dep: 'deposit',
   amt: 'amount',
   cur: 'currency',

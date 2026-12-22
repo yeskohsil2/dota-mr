@@ -40,6 +40,7 @@ export const cmd = z
 export type Cmd = z.infer<typeof cmd>
 export type Attr = [string, string][]
 export type It = {
+  wdUntil?: string | null
   id: string
   cId: string
   ownerId: string

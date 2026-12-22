@@ -1,10 +1,10 @@
 import { useMemo, useState, useEffect } from 'react'
 import { useTonConnectUI, useTonWallet } from '@tonconnect/ui-react'
 import { useQuery } from '@tanstack/react-query'
-import { Wallet, Copy, Check, Star, ArrowDownToLine, ChevronRight, ExternalLink, Box } from 'lucide-react'
+import { Wallet, Copy, Check, Star, LockKeyhole, ArrowDownToLine, ChevronRight, ExternalLink, Box } from 'lucide-react'
 import { WD_ST, unit, minor, split, type Cmd } from '@/idx'
 import { api, set, useMS, demo, act, err, refresh, fmt, tr, open, nav, name, row, val, type Props } from './data'
-import { Avatar, Money, Sticker, Glass, BSheet, Empty, Chart, Swipe } from './ui'
+import { useWdUntil, Avatar, Money, Sticker, Glass, BSheet, Empty, Chart, Swipe } from './ui'
 import { NCard, Cards } from './mkt'
 import { toast } from '@yusufceng1z/ding-react'
 export const short = (v: string) => v.slice(0, 6) + '…' + v.slice(-4)
@@ -278,6 +278,51 @@ export const Acc = ({ p }: { p: Props }) => {
     </section>
   )
 }
+const WdClock = ({ at }: { at: string }) => {
+  const [now, tick] = useState(Date.now)
+  useEffect(() => {
+    const tm = window.setInterval(() => tick(Date.now()), 1000)
+    return () => clearInterval(tm)
+  }, [])
+  const sec = Math.max(0, Math.ceil((Date.parse(at) - now) / 1000))
+  const days = Math.floor(sec / 86400)
+  const time = [Math.floor(sec / 3600) % 24, Math.floor(sec / 60) % 60, sec % 60]
+    .map(v => String(v).padStart(2, '0'))
+    .join(':')
+  return (
+    <span className="wd-clock">
+      <LockKeyhole size={14} />
+      <time dateTime={at}>
+        {days ? days + tr(' д. ', 'd ') : ''}
+        {time}
+      </time>
+    </span>
+  )
+}
+const WdBtn = ({ it, free }: { it: Props['s']['items'][number]; free: boolean }) => {
+  const until = useWdUntil(it.wdUntil)
+  if (!until && it.ls) return null
+  return (
+    <button className="row" onClick={() => open('wd', it.id)}>
+      {until ? <WdClock at={until.toISOString()} /> : <WdLabel held={it.status === 'HELD'} free={free} />}
+    </button>
+  )
+}
+const WdLabel = ({ free, held }: { free: boolean; held: boolean }) => {
+  if (!held) return <>Статус вывода</>
+  return (
+    <>
+      Вывести{' '}
+      {free ? (
+        'бесплатно'
+      ) : (
+        <>
+          · {WD_ST} <Star size={15} />
+        </>
+      )}
+    </>
+  )
+}
 export const Inventory = ({ p, sell = false }: { p: Props; sell?: boolean }) => {
   const { s, st } = p,
     { sel } = useMS(),
@@ -476,24 +521,9 @@ export const Inventory = ({ p, sell = false }: { p: Props; sell?: boolean }) => 
                             Продать
                           </button>
                         )}
-                        <button className="row" onClick={() => open('wd', it.id)}>
-                          {it.status === 'HELD' ? (
-                            <>
-                              Вывести{' '}
-                              {s.freeWd ? (
-                                'бесплатно'
-                              ) : (
-                                <>
-                                  · {WD_ST} <Star size={15} />
-                                </>
-                              )}
-                            </>
-                          ) : (
-                            'Статус вывода'
-                          )}
-                        </button>
                       </>
                     )}
+                    {!sell && <WdBtn it={it} free={s.freeWd} />}
                   </div>
                 }
               />

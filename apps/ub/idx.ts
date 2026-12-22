@@ -8,7 +8,7 @@ import { Worker } from 'bullmq'
 import { z } from 'zod'
 import { db, rd, connection, run, live, ok } from '../api/db'
 import { cfg } from '../api/cfg'
-import { notify, failFree, claimWd } from '../bot/idx'
+import { notify, failFree, claimWd, holdWd, notifyHold } from '../bot/idx'
 const env = z
   .object({
     SESSION_STRING: z.string().min(10),
@@ -161,6 +161,14 @@ const start = async () => {
             retryAt
           })
         )
+        if (retryAt && waitSeconds && ['GetPaymentForm', 'SendStarsForm', 'TransferStarGift'].includes(step)) {
+          const until = new Date(retryAt)
+          if (await holdWd(id, sending ? 'SENDING' : 'QUEUED', until)) {
+            await live()
+            await run(notifyHold(w.uId, it.id, until, w.free))
+          }
+          return
+        }
         if (sending && !(e instanceof Error && 'errorMessage' in e)) {
           await db.withdrawal.update({ where: { id, status: 'SENDING' }, data: { status: 'REVIEW' } })
           await notify(cfg.ADM, 'Сверьте перевод ' + id)

@@ -35,6 +35,7 @@ model Collection {
 }
 
 model Nft {
+  wdUntil DateTime?
   id      String   @id
   cId     String
   ownerId String

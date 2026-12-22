@@ -60,6 +60,15 @@ export const act = async (uId: string, d: Cmd) => {
         await t.$queryRaw`SELECT id FROM "Nft" WHERE id=${nId} FOR UPDATE`
         const it = await t.nft.findUniqueOrThrow({ where: { id: nId } })
         ok(it.ownerId === uId && it.status === 'HELD')
+        if (op === 'wd' && it.wdUntil && it.wdUntil.getTime() > Date.now())
+          throw Object.assign(
+            new Error(
+              'Telegram временно заблокировал вывод NFT до ' +
+                it.wdUntil.toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' }) +
+                ' МСК'
+            ),
+            { statusCode: 409 }
+          )
         await t.nft.update({ where: { id: nId }, data: { status: op === 'sell' ? 'LISTED' : 'PENDING' } })
         if (op === 'wd') {
           ok(ids.length === 1)

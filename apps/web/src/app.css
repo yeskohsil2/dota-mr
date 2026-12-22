@@ -985,6 +985,46 @@ section.inventory {
   gap: 8px;
   padding: 16px 0;
 }
+.card:has(.wd-clock) .art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(45deg, transparent calc(50% - 2px), var(--accent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 2px)), #08080a55;
+}
+.wd-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+}
+.wd-clock svg {
+  color: var(--accent);
+}
+.wd-lock {
+  text-align: center;
+  gap: 12px;
+}
+.wd-lock p {
+  max-width: 32ch;
+  text-wrap: balance;
+}
+.wd-lock time {
+  display: grid;
+  gap: 4px;
+  padding: 12px 20px;
+  background: var(--surface-1);
+  border: 1px solid var(--stroke);
+  border-radius: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.wd-lock strong {
+  font-size: 18px;
+}
 .mini-duck {
   width: 92px;
 }

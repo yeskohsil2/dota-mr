@@ -5,8 +5,8 @@ import { motion } from 'framer-motion'
 import { ChevronRight, Star, Check, Heart } from 'lucide-react'
 import { WD_ST, minor, split, unit, type It } from '@/idx'
 import { stamp, source } from './quotes'
-import { open, set, act, demo, name, diff, fmt, val, type Props, nav } from './data'
-import { BSheet, Sticker, Money, Chart, Swipe } from './ui'
+import { tr, open, set, act, demo, name, diff, fmt, val, type Props, nav } from './data'
+import { useWdUntil, BSheet, Sticker, Money, Chart, Swipe } from './ui'
 export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) => {
   const { s } = p,
     l = it.ls,
@@ -15,6 +15,7 @@ export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) =>
     mine = it.ownerId === s.u.id,
     n = val(it, s),
     pct = diff(it, p)
+  const until = useWdUntil(it.wdUntil)
   const [bid, edit] = useState(''),
     [range, choose] = useState(1),
     [local, setLocal] = useState(false),
@@ -118,6 +119,41 @@ export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) =>
     )
   if (sheet === 'wd') {
     const wd = s.wd.find(v => v.nId === it.id)
+    if (until) {
+      const locale = tr('ru-RU', 'en-US')
+      return (
+        <BSheet title={tr('Вывод временно недоступен', 'Withdrawal temporarily unavailable')}>
+          <div className="quiet wd-lock" role="status">
+            <Sticker id="sell" />
+            <small>
+              {name(it.cId)} #{it.id.split('-')[1]}
+            </small>
+            <p>
+              {tr(
+                'Telegram установил временную блокировку NFT. Вывод будет доступен',
+                'Telegram temporarily locked this NFT. You can withdraw it on'
+              )}
+            </p>
+            <time dateTime={until.toISOString()}>
+              <strong>{until.toLocaleDateString(locale, { dateStyle: 'long' })}</strong>
+              <span>
+                {until.toLocaleTimeString(locale, {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                  timeZoneName: 'short'
+                })}
+              </span>
+            </time>
+            {wd?.status === 'REFUNDING' && <small>{tr('Оформляем возврат Stars', 'Refunding Stars')}</small>}
+            {wd?.status === 'REFUNDED' && <small>{tr('Stars возвращены', 'Stars refunded')}</small>}
+          </div>
+          <button className="btn" onClick={() => open()}>
+            {tr('Понятно', 'Got it')}
+          </button>
+        </BSheet>
+      )
+    }
     const free = it.status === 'PENDING' ? wd?.free : s.freeWd
     const steps = ['В очереди', 'Отправляется', 'Готово']
     if (!free) steps.unshift('Оплачено')
@@ -319,7 +355,7 @@ export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) =>
                   Продать
                 </button>
               )}
-              <button onClick={() => open('wd')}>Вывод</button>
+              <button onClick={() => open('wd')}>{until ? tr('Срок блокировки', 'Unlock time') : 'Вывод'}</button>
             </>
           )
         ) : (

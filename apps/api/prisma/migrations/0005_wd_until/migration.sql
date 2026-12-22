@@ -1,0 +1,1 @@
+ALTER TABLE "Nft" ADD COLUMN "wdUntil" TIMESTAMP(3);

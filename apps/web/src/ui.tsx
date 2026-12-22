@@ -17,6 +17,22 @@ export const Ton = ({ size = 17 }: { size?: number }) => (
     />
   </svg>
 )
+export const useWdUntil = (at?: string | null) => {
+  const [, update] = useState(0)
+  const until = Date.parse(at ?? '')
+  useEffect(() => {
+    if (!Number.isFinite(until)) return
+    let tm: number
+    const check = () => {
+      const ms = until - Date.now()
+      if (ms > 0) tm = window.setTimeout(check, Math.min(ms, 2147483647))
+      else update(v => v + 1)
+    }
+    check()
+    return () => clearTimeout(tm)
+  }, [until])
+  return until > Date.now() ? new Date(until) : null
+}
 export const Sticker = ({ id, small = false }: { id: Pack; small?: boolean }) => {
   const coin = id === 'ton' || id === 'stars'
   return (
