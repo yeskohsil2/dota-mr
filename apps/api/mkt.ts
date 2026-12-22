@@ -1,3 +1,4 @@
+import { recordFloors } from './floor'
 import { chatKey } from './chat'
 import { rd, db, ok, lock, bal, post, live } from './db'
 import { isDeepStrictEqual } from 'node:util'
@@ -9,6 +10,7 @@ export const act = async (uId: string, d: Cmd) => {
     pr = BigInt(d.amt ?? 0),
     adm = uId === cfg.ADM
   const r = await db.$transaction(async t => {
+    const changed = new Set<string>()
     await lock(t, key)
     const prev = await t.order.findUnique({ where: { id: key } })
     if (prev) {
@@ -51,9 +53,10 @@ export const act = async (uId: string, d: Cmd) => {
       await post(t, key, 'TON', '$pending', '$external', a.amt)
     } else if (op === 'fav') {
       const where = { uId, nId: id }
-      if (!(await t.favorite.deleteMany({ where })).count) {
+      if (d.liked === false) await t.favorite.deleteMany({ where })
+      else if (d.liked || !(await t.favorite.deleteMany({ where })).count) {
         ok(await t.nft.count({ where: { id, OR: [{ ownerId: uId }, { status: 'LISTED' }] } }))
-        await t.favorite.create({ data: where })
+        await t.favorite.upsert({ where: { uId_nId: where }, create: where, update: {} })
       }
     } else if (op === 'sell' || op === 'wd') {
       for (const nId of [...ids].sort()) {
@@ -77,6 +80,7 @@ export const act = async (uId: string, d: Cmd) => {
           await t.withdrawal.create({ data: { id: key, uId, nId, free, status: free ? 'QUEUED' : 'PENDING' } })
         } else {
           ok(pr > 0n)
+          changed.add(it.cId)
           const ls = await t.listing.create({ data: { ownerId: uId, nId, cId: it.cId, pr, cur } })
           await t.listing.update({ where: { id: ls.id }, data: { status: 'LISTED' } })
         }
@@ -86,6 +90,7 @@ export const act = async (uId: string, d: Cmd) => {
       const l = await t.listing.findUniqueOrThrow({ where: { id } })
       const { nId, ownerId, cId, status } = l,
         free = status === 'LISTED' || (status === 'RESERVED' && l.until && +l.until <= Date.now())
+      if (op !== 'offer') changed.add(cId)
       const upd = (s: 'LISTED' | 'FROZEN' | 'SOLD' | 'CANCELLED') =>
         t.listing.update({ where: { id }, data: { status: s, buyer: null, bp: null, until: null } })
       if (op === 'freeze') {
@@ -132,6 +137,7 @@ export const act = async (uId: string, d: Cmd) => {
         }
       }
     }
+    await recordFloors(t, changed)
     return true
   })
   if (r && ['buy', 'reserve', 'fee', 'cancel', 'reprice', 'freeze', 'sell', 'offer', 'settle'].includes(op)) await live()

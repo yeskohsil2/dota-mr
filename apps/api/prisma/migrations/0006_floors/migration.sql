@@ -1,0 +1,14 @@
+CREATE TABLE "FloorTick" (
+  "id" BIGSERIAL PRIMARY KEY,
+  "cId" TEXT NOT NULL,
+  "pr" BIGINT,
+  "cur" TEXT,
+  "rate" INTEGER NOT NULL,
+  "at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX "FloorTick_cId_id_idx" ON "FloorTick"("cId","id");
+CREATE TABLE "Quote" (
+  "at" TIMESTAMP(3) PRIMARY KEY,
+  "seen" TIMESTAMP(3) NOT NULL,
+  "values" JSONB NOT NULL
+);

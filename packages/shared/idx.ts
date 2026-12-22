@@ -27,6 +27,7 @@ export const cmd = z
     ]),
     ids: z.array(id).min(1).max(30),
     cur: cur.default('TON'),
+    liked: z.boolean().optional(),
     freeWd: z.boolean().optional(),
     amt: amt.optional(),
     bp: z.number().int().min(0).max(2000).optional(),

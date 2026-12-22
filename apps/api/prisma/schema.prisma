@@ -174,3 +174,20 @@ model Consent {
   at DateTime @default(now())
   @@id([uId, rev])
 }
+
+model FloorTick {
+  id   BigInt   @id @default(autoincrement())
+  cId  String
+  pr   BigInt?
+  cur  String?
+  rate Int
+  at   DateTime @default(now())
+
+  @@index([cId, id])
+}
+
+model Quote {
+  at     DateTime @id
+  seen   DateTime
+  values Json
+}

@@ -1,3 +1,4 @@
+import { rates, nextFrame } from './fps'
 import { useEffect, useRef, useState, type RefObject, type ReactNode } from 'react'
 import type { AnimationItem } from 'lottie-web'
 import { useMS } from './data'
@@ -43,7 +44,6 @@ const get = (id: string) => {
 }
 export const warm = (id: string) => Promise.all([player(), get(id)])
 type Size = 'coin' | 'hero' | 'card' | 'tile' | 'model'
-const rates = { coin: 30, hero: 60, model: 60, card: 30, tile: 24 }
 const limits = { coin: 96, hero: 768, model: 512, card: 368, tile: 168 }
 type Job = { front: boolean; item: AnimationItem; size: Size; start: number; next: number; failed: () => void }
 const jobs = new Set<Job>()
@@ -57,8 +57,12 @@ const start = () => {
 const tick = (now: number) => {
   raf = 0
   if (rolling || document.hidden) return
-  const end = performance.now() + (document.body.classList.contains('lite') ? 3 : 5)
-  const overlay = !!useMS.getState().sheet
+  const cls = document.body.classList
+  const lite = cls.contains('lite')
+  const end = performance.now() + (lite ? 2 : cls.contains('fast') ? 3 : 5)
+  const state = useMS.getState(),
+    limitsFps = rates(state.fps, lite, cls.contains('fast'))
+  const overlay = !!state.sheet
   const init = queue.values().next().value
   if (init) {
     queue.delete(init)
@@ -75,10 +79,12 @@ const tick = (now: number) => {
     if (now + 0.7 < job.next) continue
     if ((size === 'tile' || size === 'card') && performance.now() > end) continue
     if (size === 'tile' && ++tiles > 4) continue
-    const fps = Math.min(item.frameRate, rates[size])
-    job.next = Math.max(now + 500 / fps, job.next + 1000 / fps)
+    const smooth = size === 'hero' || size === 'model'
+    const fps = smooth ? limitsFps[size] : Math.min(item.frameRate, limitsFps[size])
+    job.next = nextFrame(now, job.next, fps)
     try {
-      item.goToAndStop(Math.floor((Math.max(0, now - job.start) * item.frameRate) / 1000) % item.totalFrames, true)
+      const frame = ((Math.max(0, now - job.start) * item.frameRate) / 1000) % item.totalFrames
+      item.goToAndStop(smooth ? frame : Math.floor(frame), true)
     } catch {
       job.failed()
     }
@@ -125,7 +131,8 @@ const scroll = (e: Event) => {
 document.addEventListener('scroll', scroll, { capture: true, passive: true })
 document.addEventListener('visibilitychange', start)
 const off = useMS.subscribe((s, prev) => {
-  if (prev.sheet !== s.sheet) start()
+  if (prev.fps !== s.fps) for (const job of jobs) job.next = performance.now()
+  if (prev.sheet !== s.sheet || prev.fps !== s.fps) start()
 })
 if (import.meta.hot)
   import.meta.hot.dispose(() => {
@@ -191,7 +198,7 @@ export const Live = ({ id, size, children, label }: { id?: string; size: Size; c
         autoplay: false,
         rendererSettings: { dpr, clearCanvas: true }
       })
-      item.setSubframe(false)
+      item.setSubframe(size === 'hero' || size === 'model')
       item.addEventListener('error', () => queueMicrotask(fail))
       item.goToAndStop(0, true)
       if (!item.totalFrames || !el.querySelector('canvas')) throw Error('TGS')

@@ -1,3 +1,4 @@
+import { Fav } from './fav'
 import { stamp } from './quotes'
 import { memo, useMemo, useState, useRef, useEffect, type ReactNode } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -19,14 +20,13 @@ import {
 } from 'lucide-react'
 import { Catalog, GiftArt, background } from './cat'
 import { type It } from '@/idx'
-import { useMS, nav, open, set, hpt, fmt, val, act, row, diff, name, tr, type Props, type St } from './data'
+import { useMS, nav, open, set, hpt, fmt, val, row, diff, name, tr, type Props, type St } from './data'
 import { BSheet, Ton, Money, Chart, Empty } from './ui'
 export const fresh = (it: It) => Date.now() - Date.parse(it.ls?.at ?? it.at) < 600000
 export const NCard = memo(({ it, p, list = false, action }: { it: It; p: Props; list?: boolean; action?: ReactNode }) => {
   useMS(s => s.lng)
   const { s } = p,
     l = it.ls,
-    fav = s.fav.includes(it.id),
     market = row(p.st, it.cId)?.market.at(-1),
     pct = diff(it, p),
     tm = useRef(0),
@@ -43,7 +43,8 @@ export const NCard = memo(({ it, p, list = false, action }: { it: It; p: Props; 
   return (
     <article
       className={'card ' + (list ? 'compact' : '')}
-      onPointerDown={() => {
+      onPointerDown={e => {
+        if ((e.target as Element).closest('.fav')) return
         tm.current = window.setTimeout(() => {
           hpt()
           open('peek', it.id)
@@ -84,11 +85,7 @@ export const NCard = memo(({ it, p, list = false, action }: { it: It; p: Props; 
           </span>
         )}
       </button>
-      {!list && (
-        <button aria-label="Избранное" className={'heart ' + (fav ? 'red' : '')} onClick={() => act('fav', [it.id])}>
-          <Heart size={18} fill={fav ? 'currentColor' : 'none'} />
-        </button>
-      )}
+      {!list && <Fav id={it.id} initial={s.fav.includes(it.id)} card />}
       <button className="meta" onClick={detail}>
         <strong>
           {name(it.cId)} <small>#{it.id.split('-')[1]}</small>
@@ -261,7 +258,7 @@ const Analytics = ({ p }: { p: Props }) => {
           {usd ? 'USD' : 'TON'}
         </button>
       </div>
-      <small className="source-note">Рынок · внешний флор{p.offline ? ' из кэша' : ''}. DM · данные площадки.</small>
+      <small className="source-note">Рынок · внешний флор{p.offline ? ' · архив' : ''}. DM · данные площадки.</small>
       <div className="table">
         <table>
           <thead>
@@ -312,17 +309,21 @@ const Analytics = ({ p }: { p: Props }) => {
 }
 const useGrid = (list = false) => {
   const ref = useRef<HTMLDivElement>(null),
+    [top, offset] = useState(0),
     [w, width] = useState(innerWidth - 32)
   useEffect(() => {
     if (!ref.current) return
-    const ro = new ResizeObserver(([v]) => {
-      if (v.contentRect.width) width(v.contentRect.width)
+    const ro = new ResizeObserver(entries => {
+      const v = entries.find(v => v.target === ref.current)
+      if (v?.contentRect.width) width(v.contentRect.width)
+      if (ref.current) offset(ref.current.offsetTop)
     })
     ro.observe(ref.current)
+    if (ref.current.parentElement) ro.observe(ref.current.parentElement)
     return () => ro.disconnect()
   }, [])
   const n = list ? 1 : w >= 1080 ? 5 : w >= 830 ? 4 : w >= 570 ? 3 : 2
-  return { ref, w, n, gridTemplateColumns: 'repeat(' + n + ',minmax(0,1fr))' }
+  return { ref, w, n, top, gridTemplateColumns: 'repeat(' + n + ',minmax(0,1fr))' }
 }
 export const Cards = ({ children }: { children: ReactNode }) => {
   const { ref, gridTemplateColumns } = useGrid()
@@ -333,14 +334,15 @@ export const Cards = ({ children }: { children: ReactNode }) => {
   )
 }
 const Grid = memo(({ p, el, sorted, list }: { p: Props; el: HTMLElement | null; sorted: It[]; list: boolean }) => {
-  const { ref, w, n, gridTemplateColumns } = useGrid(list)
+  const { ref, w, n, top, gridTemplateColumns } = useGrid(list)
   const size = list ? 98 : (w - (n - 1) * 10) / n + (w < 570 ? 133 : 150)
   const virtual = useVirtualizer({
     count: Math.ceil(sorted.length / n),
     getScrollElement: () => el,
     estimateSize: () => size,
     overscan: list ? 2 : 1,
-    scrollMargin: ref.current?.offsetTop ?? 0
+    scrollMargin: top,
+    useFlushSync: false
   })
   useEffect(() => {
     virtual.measure()

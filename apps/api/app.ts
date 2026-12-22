@@ -1,3 +1,4 @@
+import { quotes } from './floor'
 import { gzip } from 'node:zlib'
 import { promisify } from 'node:util'
 import { aliases, sessionCheck, hookCheck } from './guard'
@@ -114,9 +115,10 @@ const trades = () => {
   }
   return recent
 }
-sub.on('message', () => {
-  recent = undefined
-  for (const w of viewers) if (w.readyState === 1 && w.bufferedAmount === 0) w.send('update')
+sub.on('message', (_, data) => {
+  const msg = data === 'quotes' ? 'quotes' : 'update'
+  if (msg === 'update') recent = undefined
+  for (const w of viewers) if (w.readyState === 1 && w.bufferedAmount === 0) w.send(msg)
 })
 app.get(
   '/live',
@@ -170,6 +172,16 @@ await app.register(
       if (!found) void run(promptChat(sub))
       return { found }
     })
+    api.get('/floors/:id', async req => {
+      const { id } = z.object({ id: z.string().min(1).max(120) }).parse(req.params)
+      const rows = await db.floorTick.findMany({ where: { cId: id }, orderBy: { id: 'desc' }, take: 600 })
+      return rows
+        .reverse()
+        .map(r => ({ at: +r.at, v: r.pr === null ? null : Number(r.pr) / (r.cur === 'TON' ? 1e9 : r.rate) }))
+    })
+    api.get('/quotes', async req =>
+      quotes(z.object({ since: z.coerce.number().int().nonnegative().default(0) }).parse(req.query).since)
+    )
     api.post('/act', async req => {
       const uId = (req.user as { sub: string }).sub,
         d = cmd.parse(req.body)

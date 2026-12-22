@@ -1,3 +1,4 @@
+import { Prefs } from './prefs'
 import { memo, useMemo, useState, useEffect, useRef } from 'react'
 import { useView } from './live'
 import { useTonConnectUI, useTonWallet } from '@tonconnect/ui-react'
@@ -139,9 +140,9 @@ export const useProof = () => {
   )
 }
 export const Acc = ({ p }: { p: Props }) => {
+  useMS(s => s.lng)
   const { s } = p,
     { u } = s,
-    { hpt, lng, anim, snow } = useMS(),
     hist = s.hist.filter(v => [v.buyer, v.seller].includes(u.id))
   const [ui] = useTonConnectUI()
   return (
@@ -187,11 +188,15 @@ export const Acc = ({ p }: { p: Props }) => {
           </button>
         )}
       </Glass>
-      <div className="line">
-        Сделки <b>{hist.length}</b>
-      </div>
-      <div className="line">
-        Объём <b>{fmt(hist.reduce((a, v) => a + Number(v.pr) / unit(v.cur) / (v.cur === 'XTR' ? s.rate : 1), 0))} TON</b>
+      <div className="profile-stats">
+        <div>
+          <small>{tr('Сделки', 'Trades')}</small>
+          <b>{hist.length}</b>
+        </div>
+        <div>
+          <small>{tr('Объём', 'Volume')}</small>
+          <b>{fmt(hist.reduce((a, v) => a + Number(v.pr) / unit(v.cur) / (v.cur === 'XTR' ? s.rate : 1), 0))} TON</b>
+        </div>
       </div>
       {!demo && (
         <button
@@ -207,54 +212,7 @@ export const Acc = ({ p }: { p: Props }) => {
           <Copy size={18} />
         </button>
       )}
-      <button
-        className="line"
-        onClick={() => {
-          localStorage.lng = lng === 'ru' ? 'en' : 'ru'
-          set({ lng: localStorage.lng })
-        }}
-      >
-        {tr('Язык', 'Language')}
-        <b>{lng.toUpperCase()}</b>
-      </button>
-      <button className="line" onClick={() => act('ntf', [u.ntf ? 'off' : 'on'])}>
-        {tr('Уведомления', 'Notifications')}
-        <b>{u.ntf ? 'Вкл' : 'Выкл'}</b>
-      </button>
-      <button
-        className="line"
-        onClick={() => {
-          localStorage.hpt = hpt ? 'off' : 'on'
-          set({ hpt: !hpt })
-        }}
-      >
-        {tr('Вибрация', 'Haptics')}
-        <b>{hpt ? 'Вкл' : 'Выкл'}</b>
-      </button>
-      <button
-        className="line"
-        role="switch"
-        aria-checked={anim}
-        onClick={() => {
-          localStorage.anim = anim ? 'off' : 'on'
-          set({ anim: !anim })
-        }}
-      >
-        {tr('Анимация NFT', 'Animated NFTs')}
-        <b>{anim ? 'Вкл' : 'Выкл'}</b>
-      </button>
-      <button
-        className="line"
-        role="switch"
-        aria-checked={snow}
-        onClick={() => {
-          localStorage.snow = snow ? 'off' : 'on'
-          set({ snow: !snow })
-        }}
-      >
-        {tr('Снег', 'Snow')}
-        <b>{snow ? 'Вкл' : 'Выкл'}</b>
-      </button>
+      <Prefs ntf={u.ntf} />
       {s.adm && (
         <button className="line" onClick={() => open('adm')}>
           Управление

@@ -9,7 +9,7 @@ import { TonConnectUIProvider } from '@tonconnect/ui-react'
 import { Toaster } from '@yusufceng1z/ding-react'
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { Plus, RotateCw, ChevronRight } from 'lucide-react'
-import { liveToken, useMS, q, tg, demo, refresh, snap, stats, open, name, fmt, hpt, nav, tr, type St } from './data'
+import { api, liveToken, useMS, q, tg, demo, refresh, snap, stats, open, name, fmt, hpt, nav, tr, type St } from './data'
 import { Money, BSheet, Sticker } from './ui'
 import { WalletBtn, Acc, Funds, Inventory, Activity, useProof } from './acc'
 import { NBar } from './nav'
@@ -67,8 +67,12 @@ const App = () => {
     error,
     isFetching
   } = useQuery({ queryKey: ['snap'], queryFn: snap, refetchInterval: demo ? false : 15000 })
-  const { rows, usd, offline } = useQuotes()
-  const p = useMemo(() => (s ? { s: usd ? { ...s, usd } : s, st: stats(s, rows), offline } : null), [s, rows, usd, offline])
+  const { rows, usd, offline } = useQuotes(demo ? undefined : api)
+  const computed = useMemo(
+    () => (s ? stats(s, rows) : []),
+    [s?.items, s?.hist, s?.rate, rows, Math.floor(Date.now() / 60000)]
+  )
+  const p = useMemo(() => (s ? { s: usd ? { ...s, usd } : s, st: computed, offline } : null), [s, computed, usd, offline])
   useBoot(!!s, !!error)
   useProof()
   useEffect(() => {
@@ -86,12 +90,14 @@ const App = () => {
         if (!token) return ws.close()
         ws.send(token)
       }
-      ws.onmessage = () => {
+      ws.onmessage = e => {
+        if (e.data === 'quotes') return void q.invalidateQueries({ queryKey: ['quotes'] })
         wait = 1200
         if (!timer && !document.hidden)
           timer = window.setTimeout(() => {
             timer = 0
             refresh()
+            void q.invalidateQueries({ queryKey: ['floors'] })
           }, 1500)
       }
       ws.onclose = () => {
@@ -118,9 +124,12 @@ const App = () => {
   useEffect(() => {
     let last = performance.now(),
       slow = 0,
+      fast = 0,
       n = 0
     const frame = (t: number) => {
-      if (t - last > 26) slow++
+      const dt = t - last
+      if (dt > 0 && dt < 13 && ++fast === 12) document.body.classList.add('fast')
+      if (dt > (fast >= 12 ? 16 : 26)) slow++
       last = t
       if (++n < 180) handle = requestAnimationFrame(frame)
       else if (slow > 45) document.body.classList.add('lite')
@@ -153,7 +162,7 @@ const App = () => {
       onPointerDown={e => {
         if (!e.isPrimary || e.button !== 0) return
         const el = e.target as Element
-        if (!el.closest('.swipe') && el.closest('button:enabled,.nav,a.btn')) hpt()
+        if (!el.closest('.swipe') && el.closest('button:enabled,.nav,a.btn,.speeds label')) hpt()
       }}
       onPointerMove={e => {
         if (!reduce && !document.body.classList.contains('rolling')) {
@@ -195,9 +204,10 @@ const App = () => {
           const dy = y - pos.current[tab]
           if (!dy) return
           delta.current = dy * delta.current < 0 ? dy : delta.current + dy
-          glass(y > 8)
-          if (y < 32 || delta.current <= -6) fade(false)
-          else if (delta.current >= 16) fade(true)
+          if (scroll !== y > 8) glass(y > 8)
+          if (y < 32 || delta.current <= -6) {
+            if (hide) fade(false)
+          } else if (!hide && delta.current >= 16) fade(true)
           pos.current[tab] = y
           clearTimeout(tm.current)
           tm.current = window.setTimeout(() => {

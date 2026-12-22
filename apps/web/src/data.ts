@@ -1,3 +1,4 @@
+import { target, type Fps } from './fps'
 export { val, stats, diff, row, type Props, type St } from './calc'
 import tg from '@twa-dev/sdk'
 import { create } from 'zustand'
@@ -17,11 +18,13 @@ type MS = {
   lng: string
   hpt: boolean
   snow: boolean
+  fps: Fps
   still: boolean
   anim: boolean
 }
 const motionPref = matchMedia('(prefers-reduced-motion: reduce)')
 export const useMS = create<MS>(() => ({
+    fps: target(localStorage.getItem('fps')),
     still: motionPref.matches,
     tab: 0,
     dir: 1,
@@ -57,7 +60,7 @@ export const nav = (tab: number) => {
 }
 export const err = (e: unknown) => {
   hpt('error')
-  toast.error(e instanceof Error ? e.message : 'Ошибка сети')
+  toast.error(e instanceof Error ? e.message : 'Ошибка сети', { duration: 3000 })
 }
 let token = '',
   renew = 0

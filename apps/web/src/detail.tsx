@@ -1,11 +1,13 @@
+import { useQuery } from '@tanstack/react-query'
+import { Fav } from './fav'
 import { ChatGate } from './chat'
 import { GiftArt } from './cat'
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { ChevronRight, Star, Check, Heart } from 'lucide-react'
+import { ChevronRight, Star, Check } from 'lucide-react'
 import { WD_ST, minor, split, unit, type It } from '@/idx'
 import { stamp, source } from './quotes'
-import { tr, open, set, act, demo, name, diff, fmt, val, type Props, nav } from './data'
+import { api, tr, open, set, act, demo, name, diff, fmt, val, type Props, nav } from './data'
 import { useWdUntil, BSheet, Sticker, Money, Chart, Swipe } from './ui'
 export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) => {
   const { s } = p,
@@ -18,15 +20,26 @@ export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) =>
   const until = useWdUntil(it.wdUntil)
   const [bid, edit] = useState(''),
     [range, choose] = useState(1),
-    [local, setLocal] = useState(false),
+    [chart, setChart] = useState('market'),
     [tab, pick] = useState(0)
   const hist = s.hist.filter(v => v.nId === it.id).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
     off = s.off.filter(v => v.lId === l?.id)
   const market = p.st.find(v => v.cId === it.cId)?.market ?? []
-  const external = !!market.length && !local
+  const { data: ticks = [] } = useQuery({
+    queryKey: ['floors', it.cId],
+    enabled: !demo && sheet === 'detail',
+    staleTime: 10000,
+    queryFn: ({ signal }) =>
+      api<{ at: number; v: number | null }[]>('floors/' + encodeURIComponent(it.cId), undefined, signal)
+  })
+  const external = chart === 'market' && !!market.length
+  const dm = !!ticks.length && (chart === 'dm' || (chart === 'market' && !external))
+  const empty = dm && ticks.at(-1)?.v === null
   const points = external
     ? market
-    : hist.map(v => ({ at: Date.parse(v.at), v: Number(v.pr) / unit(v.cur) / (v.cur === 'XTR' ? s.rate : 1) })).reverse()
+    : dm
+      ? ticks.flatMap(({ at, v }) => (v === null ? [] : [{ at, v }]))
+      : hist.map(v => ({ at: Date.parse(v.at), v: Number(v.pr) / unit(v.cur) / (v.cur === 'XTR' ? s.rate : 1) })).reverse()
   const last = points.at(-1)
   const visible = points.filter(v => v.at >= (last?.at ?? 0) - [1, 7, 30, Infinity][range] * 86400000)
   const pr = BigInt(amt),
@@ -210,9 +223,7 @@ export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) =>
           <ChevronRight size={16} />
         </button>
         <small>Владелец · {mine ? 'Вы' : it.ownerId}</small>
-        <button aria-label="Избранное" onClick={() => act('fav', [it.id])}>
-          <Heart className={s.fav.includes(it.id) ? 'red' : ''} />
-        </button>
+        <Fav id={it.id} initial={s.fav.includes(it.id)} />
       </div>
       {l && (
         <div>
@@ -248,33 +259,37 @@ export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) =>
       {sheet === 'detail' && (
         <>
           <div className="quote-panel">
-            {market.length > 0 && (
+            {(market.length > 0 || ticks.length > 0) && (
               <div className="row seg">
-                <button className={external ? 'chosen' : ''} onClick={() => setLocal(false)}>
-                  Флор коллекции
-                </button>
-                <button className={!external ? 'chosen' : ''} onClick={() => setLocal(true)}>
+                {!!market.length && (
+                  <button className={external ? 'chosen' : ''} onClick={() => setChart('market')}>
+                    Флор рынка
+                  </button>
+                )}
+                {!!ticks.length && (
+                  <button className={dm ? 'chosen' : ''} onClick={() => setChart('dm')}>
+                    Флор DM
+                  </button>
+                )}
+                <button className={!external && !dm ? 'chosen' : ''} onClick={() => setChart('sales')}>
                   Сделки NFT
                 </button>
               </div>
             )}
             <div className="row between quote-head">
-              <h3>{last ? fmt(last.v, 5) + ' TON' : 'Нет сделок'}</h3>
-              {last && <small>{stamp(last.at)}</small>}
+              <h3>{empty ? 'Нет лотов' : last ? fmt(last.v, 5) + ' TON' : 'Нет сделок'}</h3>
+              {last && <small>{stamp(empty ? ticks.at(-1)!.at : last.at)}</small>}
             </div>
             <small>
-              {external
-                ? name(it.cId) + ' · ' + (p.offline ? 'сохранённые цены' : 'рынок')
-                : demo
-                  ? 'Демо · история сделок NFT'
-                  : 'Сделки этого NFT'}
+              {dm
+                ? 'Dota Market · ' + name(it.cId)
+                : external
+                  ? name(it.cId) + ' · ' + (p.offline ? 'сохранённые цены' : 'рынок')
+                  : demo
+                    ? 'Демо · история сделок NFT'
+                    : 'Сделки этого NFT'}
             </small>
-            <Chart
-              key={String(external) + range}
-              line={visible.map(x => x.v)}
-              times={visible.map(x => x.at)}
-              market={external}
-            />
+            <Chart key={chart + range} line={visible.map(x => x.v)} times={visible.map(x => x.at)} market={external || dm} />
             <div className="row seg">
               {['1D', '7D', '30D', 'ALL'].map((a, i) => (
                 <button key={a} className={range === i ? 'chosen' : ''} onClick={() => choose(i)}>

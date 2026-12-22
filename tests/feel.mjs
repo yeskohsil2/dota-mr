@@ -81,7 +81,31 @@ try {
   await pack('stars', '.sheet .chip')
   await p.keyboard.press('Escape')
   await p.locator('.sheet').waitFor({ state: 'detached' })
+  const pref = p.locator('.prefs')
+  await pref.evaluate(el => el.scrollIntoView({ block: 'center' }))
+  await p.waitForTimeout(350)
+  await p.screenshot({ path: '/tmp/dm-pref.png' })
+  for (const width of [320, 390, 768, 360]) {
+    await p.setViewportSize({ width, height: 800 })
+    assert(await pref.evaluate(el => el.scrollWidth <= el.clientWidth))
+  }
+  const mode = () => p.locator('.speeds input:checked').inputValue()
+  assert.equal(await mode(), '90')
+  for (const [value, name] of [
+    ['60', 'Классика'],
+    ['90', 'Плавно'],
+    ['144', 'Очень плавно']
+  ]) {
+    await p.locator('.speeds input[value="' + value + '"]').tap()
+    await p
+      .getByText(name + ' · ' + value + ' FPS', { exact: true })
+      .first()
+      .waitFor()
+    assert.equal(await mode(), value)
+    assert.equal(await p.evaluate(() => localStorage.fps), value)
+  }
   await p.getByText('Вибрация', { exact: false }).first().tap()
+  await p.getByText('Вибрация · Выкл', { exact: true }).first().waitFor()
   await p.waitForTimeout(150)
   const before = await p.evaluate(() => window.taps.length)
   await tab('Главная')

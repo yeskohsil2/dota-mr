@@ -11,7 +11,7 @@ try {
   p.on('requestfailed', r => {
     if (r.url().includes('githubusercontent') || r.url().includes('tonapi')) console.log(r.failure())
   })
-  await p.addInitScript(() => (localStorage.dmConsent = '1.0'))
+  await p.addInitScript(() => (localStorage.dmConsent = '1.2'))
   p.setDefaultTimeout(6000)
   await p.goto(process.env.URL ?? 'http://localhost:5173')
   await p.locator('#boot').waitFor({ state: 'detached' })
@@ -38,12 +38,22 @@ try {
   await p.screenshot({ path: '/tmp/qchart.png' })
   await touch('touchEnd')
   await tip.waitFor({ state: 'hidden' })
+  await p.locator('.veil').evaluate(el => {
+    window.fade = []
+    const frame = () => {
+      if (!el.isConnected) return
+      window.fade.push(Number(getComputedStyle(el).opacity))
+      requestAnimationFrame(frame)
+    }
+    frame()
+  })
   await p.locator('.sheet .round').first().click()
-  await p.waitForTimeout(80)
-  const op = await p.locator('.veil').evaluate(el => Number(getComputedStyle(el).opacity))
-  console.log('closing', op)
-  assert(op > 0 && op < 1)
   await p.locator('.sheet').waitFor({ state: 'detached' })
+  const fade = await p.evaluate(() => window.fade)
+  assert(
+    fade.some(v => v > 0 && v < 1),
+    JSON.stringify(fade)
+  )
   await p.getByText('Аналитика', { exact: true }).click()
   await p.locator('tbody tr').first().waitFor()
   await p.screenshot({ path: '/tmp/qrates.png' })

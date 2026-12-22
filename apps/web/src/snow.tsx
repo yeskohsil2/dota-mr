@@ -1,3 +1,4 @@
+import { rates, nextFrame } from './fps'
 import { useEffect, useRef } from 'react'
 import { useMS } from './data'
 export const Snow = () => {
@@ -12,6 +13,7 @@ export const Snow = () => {
       w = 0,
       h = 0,
       frame = 0,
+      next = 0,
       last = 0,
       t = 0
     const flakes = Array.from({ length: 200 }, () => {
@@ -41,7 +43,8 @@ export const Snow = () => {
         frame = requestAnimationFrame(draw)
         return
       }
-      if (now - last >= (lite ? 62 : 32) || !last) {
+      if (now + 0.7 >= next || !last) {
+        next = nextFrame(now, next || now, rates(useMS.getState().fps, lite, document.body.classList.contains('fast')).snow)
         t += Math.min(80, now - last) / 1000
         last = now
         ctx.clearRect(0, 0, w, h)

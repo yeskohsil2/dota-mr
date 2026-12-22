@@ -258,6 +258,45 @@ describe.skipIf(!process.env.TEST_DB)('PostgreSQL', async () => {
     await db.$disconnect()
   })
   const d = (op: Cmd['op'], id: string): Cmd => ({ op, key: randomUUID(), ids: [id], amt: '1000', cur: 'TON', bp: 500 })
+  it('Записывает смены флора, пропускает повторы и возвращает лот после брони', async () => {
+    const { expire } = await import('../apps/api/floor')
+    const cId = randomUUID(),
+      id = randomUUID(),
+      u = randomUUID(),
+      buyer = randomUUID()
+    await db.nft.create({ data: { id, cId, ownerId: u, attr: [], img: 'a' } })
+    await db.$transaction(t => post(t, randomUUID(), 'TON', '$ton', buyer, 5000n))
+    await act(u, d('sell', id))
+    const l = await db.listing.findFirstOrThrow({ where: { cId } })
+    for (const amt of ['2000', '2000', '1000']) await act(u, { ...d('reprice', l.id), amt })
+    for (const liked of [true, true, false, false]) {
+      await act(buyer, { ...d('fav', id), liked })
+      expect(await db.favorite.count({ where: { uId: buyer, nId: id } })).toBe(+liked)
+    }
+    await act(buyer, d('reserve', l.id))
+    await db.listing.update({ where: { id: l.id }, data: { until: new Date(0) } })
+    await expire()
+    await act(u, d('cancel', l.id))
+    expect((await db.floorTick.findMany({ where: { cId }, orderBy: { id: 'asc' } })).map(v => v.pr)).toEqual([
+      1000n,
+      2000n,
+      1000n,
+      null,
+      1000n,
+      null
+    ])
+  })
+  it('Внешний флор сохраняет изменения один раз и игнорирует старые снимки', async () => {
+    const { saveQuote, quotes } = await import('../apps/api/floor')
+    const at = Date.now()
+    const a = { at, values: { duck: 10, berry: 5 } }
+    expect((await Promise.all([saveQuote(a), saveQuote(a)])).filter(Boolean)).toHaveLength(1)
+    expect(await saveQuote({ ...a, at: at + 1 })).toBe(false)
+    expect(await saveQuote({ at: at - 1, values: { duck: 8 } })).toBe(false)
+    expect(await saveQuote({ at: at + 2, values: { duck: 11 } })).toBe(true)
+    expect((await quotes(0)).rows.slice(-2)).toEqual([a, { at: at + 2, values: { duck: 11 } }])
+    expect(await quotes(at + 2)).toEqual({ seen: at + 2, rows: [] })
+  })
   it('Конкурирующие брони и вывод не используют уже занятый баланс', async () => {
     const buyer = randomUUID(),
       address = randomUUID(),

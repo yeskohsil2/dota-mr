@@ -101,7 +101,8 @@ export const write = (body: Cmd) => {
     const it = s.items.find(v => v.id === id)
     if (op === 'ntf') s.u.ntf = id === 'on'
     if (!it) continue
-    if (op === 'fav') s.fav = s.fav.includes(id) ? s.fav.filter(v => v !== id) : [...s.fav, id]
+    if (op === 'fav')
+      s.fav = (body.liked ?? !s.fav.includes(id)) ? [...new Set([...s.fav, id])] : s.fav.filter(v => v !== id)
     if (op === 'reprice' && it.ls) it.ls.pr = amt
     if (op === 'offer') s.off.push({ lId: id, uId, pr: amt })
     if (op === 'buy') {

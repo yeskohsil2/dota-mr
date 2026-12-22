@@ -25,11 +25,22 @@ try {
   }
   const responses = [false, true, null, false, true]
   let acts = 0
+  const pending = []
+
   await p.route('**/*', async r => {
     const u = new URL(r.request().url())
     if (u.hostname !== '127.0.0.1') return r.abort()
     if (!u.pathname.startsWith('/api/')) return r.continue()
     const op = u.pathname.slice(5)
+    if (op === 'quotes')
+      return r.fulfill({ json: { seen: Date.now(), rows: [{ at: Date.now(), values: { berrybox: 2 } }] } })
+    if (op === 'floors/BerryBox') return r.fulfill({ json: [{ at: Date.now(), v: 3.25 }] })
+    if (op === 'act' && r.request().postDataJSON().op === 'fav') {
+      const liked = r.request().postDataJSON().liked
+      const status = await new Promise(resolve => pending.push({ liked, resolve }))
+      if (status === 200) snap.fav = liked ? [snap.items[0].id] : []
+      return r.fulfill({ status, json: status === 200 ? {} : { error: 'Ошибка сохранения' } })
+    }
     if (op === 'act') acts++
     if (op === 'chat') {
       await new Promise(resolve => setTimeout(resolve, 400))
@@ -54,6 +65,39 @@ try {
     })
     assert.equal(await grid.locator('.card').count(), 1)
   }
+  const heart = grid.locator('.heart')
+  const check = async liked => assert.equal(await heart.getAttribute('aria-pressed'), String(liked))
+  const reply = async (liked, status) => {
+    for (let i = 0; !pending.length && i < 60; i++) await p.waitForTimeout(25)
+    const req = pending.shift()
+    assert.equal(req?.liked, liked)
+    req.resolve(status)
+  }
+  await heart.click()
+  await check(true)
+  await heart.click()
+  await check(false)
+  await reply(true, 200)
+  await reply(false, 200)
+  await heart.click()
+  await check(true)
+  await reply(true, 503)
+  await grid.locator('.heart[aria-pressed="false"]').waitFor()
+  await grid.locator('.art').click()
+  await click('Флор DM')
+  await p
+    .locator('.quote-head h3')
+    .filter({ hasText: /3[.,]25 TON/ })
+    .waitFor()
+  await click('Флор рынка')
+  await p
+    .locator('.quote-head h3')
+    .filter({ hasText: /2([.,]0+)? TON/ })
+    .waitFor()
+  await p.keyboard.press('Escape')
+  await p.getByRole('dialog').waitFor({ state: 'detached' })
+  await p.mouse.move(8, 700)
+  await p.locator('.tst-title').filter({ hasText: 'Ошибка сохранения' }).waitFor({ state: 'hidden' })
   await click('Внести NFT')
   await p.getByText('Проверяем чат', { exact: false }).waitFor()
   const link = p.getByRole('link', { name: 'Открыть чат' })

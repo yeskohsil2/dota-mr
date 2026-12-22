@@ -1,4 +1,11 @@
 export const gl = {
+  Prefs: 'profile settings',
+  FPS: 'frame rate presets',
+  Fps: 'target frame rate',
+  FloorTick: 'collection floor change',
+  Quote: 'external price snapshot',
+  liked: 'desired favorite state',
+  Fav: 'favorite button',
   rev: 'document revision',
   DOC_REV: 'terms and privacy revision',
   READ_MS: 'minimum reading time in milliseconds',
