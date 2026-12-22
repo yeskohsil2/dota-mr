@@ -1,7 +1,8 @@
+import { RPCMessageToError } from 'telegram/errors/index.js'
 import { expect, it, vi } from 'vitest'
 import { Api } from 'telegram'
 import bigInt from 'big-integer'
-import { receive, reason } from '../apps/ub/gift'
+import { receive, reason, transferWait } from '../apps/ub/gift'
 const nft = vi.hoisted(() => ({ findUnique: vi.fn(), createMany: vi.fn(), updateMany: vi.fn() }))
 vi.mock('../apps/api/db', () => ({
   db: { nft, user: { findUnique: async () => ({ id: '8' }) }, collection: { upsert: vi.fn() } }
@@ -47,3 +48,27 @@ it.each(['BALANCE_TOO_LOW', 'STARGIFT_TRANSFER_TOO_EARLY', 'FLOOD_WAIT_35', 'PEE
     expect(reason(Object.assign(new Error('private'), { errorMessage }))).toBe(errorMessage)
   }
 )
+
+const rpc = (errorMessage: string) =>
+  RPCMessageToError(
+    new Api.RpcError({ errorCode: 400, errorMessage }),
+    new Api.payments.GetPaymentForm({
+      invoice: new Api.InputInvoiceStarGiftTransfer({
+        stargift: new Api.InputSavedStarGiftUser({ msgId: 17 }),
+        toId: new Api.InputPeerSelf()
+      })
+    })
+  )
+it.each([
+  'API_GIFT_RESTRICTED_UPDATE_APP',
+  'STARGIFT_TRANSFER_TOO_EARLY_86321',
+  'TO_ID_INVALID',
+  'USER_DISALLOWED_STARGIFTS'
+])('Сохраняет код Telegram %s', code => {
+  expect(reason(rpc(code))).toBe(code)
+})
+it('Отделяет ожидание перевода от прочих ошибок и скрывает текст', () => {
+  expect(transferWait(reason(rpc('STARGIFT_TRANSFER_TOO_EARLY_86321')))).toBe(86321)
+  expect(transferWait('FLOOD_WAIT_35')).toBeUndefined()
+  expect(reason(rpc('secret data https://example.org'))).toBe('RPC_400')
+})

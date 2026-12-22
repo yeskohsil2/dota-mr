@@ -1,4 +1,4 @@
-import { receive, reason } from './gift'
+import { receive, reason, transferWait } from './gift'
 import { TelegramClient, Api } from 'telegram'
 import { StringSession } from 'telegram/sessions/index.js'
 import { LogLevel } from 'telegram/extensions/Logger.js'
@@ -145,10 +145,21 @@ const start = async () => {
         ])
         await run(notify(w.uId, 'Подарок отправлен ' + it.id))
       } catch (e) {
-        const code = reason(e)
+        const code = reason(e),
+          waitSeconds = transferWait(code)
+        const retryAt = waitSeconds === undefined ? undefined : new Date(Date.now() + waitSeconds * 1000).toISOString()
         console.error(
           'ub withdrawal failed',
-          JSON.stringify({ id, attempt: job.attemptsMade + 1, step, cost, cap: env.TRANSFER_CAP, code })
+          JSON.stringify({
+            id,
+            attempt: job.attemptsMade + 1,
+            step,
+            cost,
+            cap: env.TRANSFER_CAP,
+            code,
+            waitSeconds,
+            retryAt
+          })
         )
         if (sending && !(e instanceof Error && 'errorMessage' in e)) {
           await db.withdrawal.update({ where: { id, status: 'SENDING' }, data: { status: 'REVIEW' } })
@@ -163,7 +174,7 @@ const start = async () => {
         if (w.free) {
           if (await failFree(id)) await notify(w.uId, 'Не удалось отправить подарок. Он снова в инвентаре')
         } else await db.withdrawal.update({ where: { id, status: 'QUEUED' }, data: { status: 'REFUNDING' } })
-        await notify(cfg.ADM, 'Сбой перевода ' + id)
+        await notify(cfg.ADM, `Сбой перевода ${id} · ${step} · ${code}${retryAt ? ' · Передача доступна с ' + retryAt : ''}`)
       } finally {
         await live()
       }

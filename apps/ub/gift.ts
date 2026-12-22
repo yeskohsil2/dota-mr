@@ -1,3 +1,4 @@
+import { RPCError } from 'telegram/errors/index.js'
 import { Api } from 'telegram'
 import { db } from '../api/db'
 export const receive = async ({ gift: g, msgId: msg, fromId, refunded }: Api.SavedStarGift) => {
@@ -25,6 +26,9 @@ export const receive = async ({ gift: g, msgId: msg, fromId, refunded }: Api.Sav
 export const reason = (e: unknown) => {
   if (!(e instanceof Error)) return 'UNKNOWN'
   const code = 'errorMessage' in e ? e.errorMessage : 'code' in e ? e.code : ''
+  if (e instanceof RPCError && typeof code === 'string' && /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/.test(code) && code.length <= 80)
+    return code
+  if (e instanceof RPCError && Number.isInteger(e.code)) return 'RPC_' + e.code
   if (
     typeof code === 'string' &&
     /^(?:BALANCE_TOO_LOW|STARS_BALANCE_TOO_LOW|STARGIFT_(?:TRANSFER_TOO_EARLY|TRANSFER_FORBIDDEN|TRANSFER_REQUIRED|TRANSFER_NOT_ALLOWED|TRANSFER_TOO_SOON|NOT_FOUND|INVALID|TRANSFER_FEE_REQUIRED)|STAR_GIFT_TRANSFER_TOO_EARLY|STARS_FORM_AMOUNT_MISMATCH|FORM_EXPIRED|PAYMENT_FAILED|PEER_ID_INVALID|USER_ID_INVALID|USER_PRIVACY_RESTRICTED|MESSAGE_ID_INVALID|SAVED_GIFT_NOT_FOUND|INVOICE_INVALID|FLOOD_WAIT_\d+)$/.test(
@@ -40,4 +44,9 @@ export const reason = (e: unknown) => {
     : ['TypeError', 'RangeError', 'Error', 'RPCError', 'FloodWaitError'].includes(e.name)
       ? e.name
       : 'UNKNOWN'
+}
+
+export const transferWait = (code: string) => {
+  const match = /^STARGIFT_TRANSFER_TOO_EARLY_(\d{1,10})$/.exec(code)
+  return match ? Number(match[1]) : undefined
 }
