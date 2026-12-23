@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#08080a" />
     <link rel="icon" href="/icon.png" />
-    <link rel="preload" href="/dm-winter.svg" as="image" />
     <title>Dota Market</title>
     <style>
       body {
@@ -13,12 +12,12 @@
         background: #08080a;
       }
       #boot {
-        --fill: 0;
+        --red: #ff4942;
         position: fixed;
         inset: 0;
         z-index: 9999;
         overflow: hidden;
-        background: radial-gradient(ellipse 280px 240px at 50% 43%, #e5322d18, transparent), #08080a;
+        background: radial-gradient(ellipse 320px 280px at 50% 41%, #e5322d1a, transparent), #08080a;
         color: white;
         display: grid;
         place-content: center;
@@ -60,10 +59,31 @@
       }
       #boot .boot-logo {
         position: relative;
-        margin: -30px 0 -8px;
-        width: 136px;
-        height: 136px;
+        margin: -40px 0 22px;
+        width: 132px;
+        height: 132px;
         filter: drop-shadow(0 6px 24px #e5322d33);
+      }
+      #boot .boot-logo svg {
+        position: absolute;
+        inset: -14px;
+        width: 160px;
+        height: 160px;
+        fill: none;
+        stroke: #ffffff20;
+      }
+      #boot .boot-logo .arc {
+        stroke: var(--red);
+        stroke-width: 2;
+        stroke-linecap: round;
+      }
+      #boot .rail,
+      #boot .readout {
+        z-index: 1;
+      }
+      #boot > span {
+        font-size: 18px;
+        z-index: 1;
       }
       .dm {
         position: relative;
@@ -88,14 +108,20 @@
         .dm > i::after {
           animation-duration: 2.9s;
           animation-delay: -1.2s;
-          opacity: .58;
+          opacity: 0.58;
           scale: -1 1;
         }
       }
       @keyframes dm-fall {
-        from { transform: translate3d(0, 0, 0) }
-        50% { transform: translate3d(4%, 25%, 0) }
-        to { transform: translate3d(0, 50%, 0) }
+        from {
+          transform: translate3d(0, 0, 0);
+        }
+        50% {
+          transform: translate3d(4%, 25%, 0);
+        }
+        to {
+          transform: translate3d(0, 50%, 0);
+        }
       }
       #boot.dry .dm > i {
         display: none;
@@ -104,7 +130,7 @@
         position: relative;
         width: min(68vw, 268px);
         height: 7px;
-        margin: 54px 0 14px;
+        margin: 44px 0 16px;
         background: #26272b;
         border-radius: 20px;
         box-shadow: inset 0 1px #ffffff18;
@@ -115,7 +141,7 @@
         width: 100%;
         height: 100%;
       }
-      #boot .rail::before {
+      #boot .rail .fill {
         content: '';
         position: absolute;
         inset: 0;
@@ -123,8 +149,8 @@
         background: linear-gradient(90deg, #bd1716, #ff4942);
         box-shadow: 0 2px 14px #e5322d55;
         transform-origin: left;
-        transform: scaleX(var(--fill));
-        transition: transform 0.18s ease-out;
+        transform: scaleX(0);
+        will-change: transform;
       }
       #boot .rail::after {
         content: '';
@@ -136,21 +162,21 @@
       #boot .rail i {
         position: absolute;
         inset: 0;
-        transform: translateX(calc(var(--fill) * 100%));
-        transition: transform 0.18s ease-out;
+        transform: translateX(0);
+        will-change: transform;
       }
       #boot .rail i::after {
         content: '';
         position: absolute;
-        top: -6px;
-        left: -9px;
-        width: 18px;
-        height: 18px;
+        top: -5px;
+        left: -8px;
+        width: 16px;
+        height: 16px;
         border-radius: 50%;
         background: radial-gradient(circle at 35% 24%, white 18%, #eaf1fa 57%, #99acc5);
         box-shadow:
           0 1px 4px #0006,
-          0 0 16px #e5322d50;
+          0 0 16px #e5322d55;
         z-index: 1;
       }
       #boot .rail i {
@@ -165,11 +191,11 @@
           system-ui,
           sans-serif;
         letter-spacing: 0;
-        color: #aaaab0;
+        color: #bcbcc2;
       }
       #boot .readout b {
         color: white;
-        font-weight: 600;
+        font-weight: 650;
         font-variant-numeric: tabular-nums;
       }
       #boot.dry::before,
@@ -185,7 +211,7 @@
         #boot,
         #boot::before,
         #boot::after,
-        #boot .rail::before,
+        #boot .rail .fill,
         #boot .rail i {
           transition: none;
           animation: none;
@@ -195,17 +221,85 @@
   </head>
   <body>
     <div id="boot" role="status">
-      <div class="boot-logo dm" aria-hidden="true"><i></i></div>
+      <div class="boot-logo dm" aria-hidden="true">
+        <svg viewBox="0 0 160 160">
+          <circle cx="80" cy="80" r="74" />
+          <circle cx="80" cy="80" r="79" pathLength="120" stroke-dasharray=".24 1.76" stroke-width="2" />
+          <circle
+            class="arc"
+            cx="80"
+            cy="80"
+            r="74"
+            pathLength="100"
+            stroke-dasharray="7 93"
+            transform="rotate(-103 80 80)"
+          /></svg
+        ><i></i>
+      </div>
       <span>DOTA MARKET</span>
-      <div class="rail"><progress aria-label="Загрузка"></progress><i aria-hidden="true"></i></div>
+      <div class="rail">
+        <progress aria-label="Загрузка" value="0" max="100"></progress><span class="fill"></span><i aria-hidden="true"></i>
+      </div>
       <div class="readout"><span>Загрузка</span><b aria-hidden="true">0%</b></div>
     </div>
     <script>
-      if (localStorage.snow === 'off') document.getElementById('boot').classList.add('dry')
-      if (localStorage.lng === 'en') {
-        document.querySelector('#boot .readout span').textContent = 'Loading'
-        document.querySelector('#boot progress').setAttribute('aria-label', 'Loading')
-      }
+      ;(() => {
+        const el = document.getElementById('boot')
+        const bar = el.querySelector('progress'),
+          num = el.querySelector('b'),
+          label = el.querySelector('.readout span')
+        const fill = el.querySelector('.fill'),
+          dot = el.querySelector('.rail i')
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+        const en = localStorage.lng === 'en'
+        if (localStorage.snow === 'off') el.classList.add('dry')
+        if (en) bar.setAttribute('aria-label', 'Loading')
+        let last = performance.now(),
+          value = 0,
+          stage = -1,
+          age = 0
+        const tick = now => {
+          if (!el.isConnected) return
+          const dt = Math.max(0, Math.min(35, now - last))
+          last = now
+          age += dt
+          const ready = el.dataset.ready === '1'
+          const target = ready ? 100 : Math.max(72 - 45 * Math.exp(-age / 1700), Number(el.dataset.goal || 0))
+          value = reduced
+            ? ready
+              ? 100
+              : 0
+            : Math.min(target, value + dt * Math.min(0.175, 0.042 + (target - value) * 0.002))
+          const n = Math.floor(value)
+          if (bar.value !== n) {
+            bar.value = n
+            num.textContent = n + '%'
+          }
+          fill.style.transform = 'scaleX(' + value / 100 + ')'
+          dot.style.transform = 'translate3d(' + value + '%,0,0)'
+          const next = ready && n >= 98 ? 2 : el.dataset.goal ? 1 : 0
+          if (next !== stage) {
+            stage = next
+            label.textContent = (
+              en ? ['Connecting', 'Loading gifts', 'Ready'] : ['Подключение', 'Загрузка подарков', 'Готово']
+            )[stage]
+          }
+          if (n < 100 && reduced) el.addEventListener('finish', () => tick(performance.now()), { once: true })
+          else if (n < 100) requestAnimationFrame(tick)
+          else {
+            setTimeout(
+              () => {
+                el.style.opacity = '0'
+                el.dispatchEvent(new Event('reveal'))
+                el.style.pointerEvents = 'none'
+                setTimeout(() => el.remove(), reduced ? 0 : 250)
+              },
+              reduced ? 0 : 90
+            )
+          }
+        }
+        requestAnimationFrame(tick)
+      })()
     </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

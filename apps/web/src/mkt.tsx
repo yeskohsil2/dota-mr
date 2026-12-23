@@ -4,6 +4,7 @@ import { memo, useMemo, useState, useRef, useEffect, type ReactNode } from 'reac
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
+  Radar,
   BookOpen,
   Heart,
   Search,
@@ -33,11 +34,13 @@ export const NCard = memo(({ it, p, list = false, action }: { it: It; p: Props; 
     prev = useRef(l?.pr)
   const [flash, color] = useState('')
   useEffect(() => {
-    if (l?.pr && prev.current && l.pr !== prev.current) {
-      color(BigInt(l.pr) > BigInt(prev.current) ? 'up' : 'down')
-      setTimeout(() => color(''), 600)
-    }
+    const old = prev.current
     prev.current = l?.pr
+    if (l?.pr && old && l.pr !== old) {
+      color(BigInt(l.pr) > BigInt(old) ? 'up' : 'down')
+      const timer = setTimeout(() => color(''), 600)
+      return () => clearTimeout(timer)
+    }
   }, [l?.pr])
   const detail = () => open('detail', it.id)
   return (
@@ -400,9 +403,9 @@ export const Mkt = memo(({ p, el }: { p: Props; el: HTMLElement | null }) => {
         if (sort === 4) return diff(a, p) - diff(b, p)
         return (val(a, s) - val(b, s)) * (sort ? -1 : 1)
       }),
-    [ls, f, p, sort, s]
+    [ls, f, st, sort, s.rate]
   )
-  const available = s.items.some(it => it.ls && ['LISTED', 'RESERVED'].includes(it.ls.status))
+  const available = useMemo(() => s.items.some(it => it.ls && ['LISTED', 'RESERVED'].includes(it.ls.status)), [s.items])
   const clear = () => {
     apply(defaults)
     set({ col: '' })
@@ -472,6 +475,10 @@ export const Mkt = memo(({ p, el }: { p: Props; el: HTMLElement | null }) => {
             <button className={'chip ' + (!col ? 'active' : '')} onClick={() => set({ col: '' })}>
               <Layers size={17} />
               {tr('Все', 'All')}
+            </button>
+            <button className="chip radar-chip" onClick={() => open('radar')}>
+              <Radar size={17} />
+              {tr('Радар цен', 'Price radar')}
             </button>
             {st
               .filter(v => v.n)

@@ -9,6 +9,17 @@ import { fileURLToPath } from 'node:url'
 const lean = process.env.DM_LEAN === '1'
 export default defineConfig({
   plugins: [
+    {
+      name: 'inline-splash',
+      transformIndexHtml: {
+        order: 'pre',
+        handler: html =>
+          html.replace(/url\('\/(dm-winter|dm-flakes|bank|powder)\.svg'\)/g, (_, name: string) => {
+            const svg = readFileSync(fileURLToPath(new URL('./public/' + name + '.svg', import.meta.url)))
+            return 'url(data:image/svg+xml;base64,' + svg.toString('base64') + ')'
+          })
+      }
+    },
     tailwind(),
     {
       name: 'compress-static',

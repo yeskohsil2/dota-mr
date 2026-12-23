@@ -67,3 +67,24 @@ export const diff = (it: It, { s, st }: Props) => {
   const fl = r && r.n > 1 && it.ls?.status === 'LISTED' && v === r.fl ? r.second : r?.fl
   return fl ? Math.round((v / fl - 1) * 100) : 0
 }
+export const deals = (s: Snap) => {
+  const by = new Map<string, It[]>()
+  for (const it of s.items) {
+    if (it.ls?.status !== 'LISTED' || it.ownerId === s.u.id) continue
+    const pair = by.get(it.cId) ?? []
+    if (!pair.length || val(it, s) < val(pair[0], s)) pair.unshift(it)
+    else if (pair.length === 1 || val(it, s) < val(pair[1], s)) pair[1] = it
+    pair.length = Math.min(2, pair.length)
+    by.set(it.cId, pair)
+  }
+  return Array.from(by.values())
+    .flatMap(([it, next]) => {
+      if (!next) return []
+      const price = val(it, s),
+        other = val(next, s)
+      const gap = 1 - price / other
+      if (!(gap >= 0.01) || it.ownerId === next.ownerId) return []
+      return [{ it, next, other, price, gap }]
+    })
+    .sort((a, b) => b.gap - a.gap)
+}

@@ -1,4 +1,6 @@
 export const gl = {
+  Radar: 'collection price comparison',
+  Home: 'home screen',
   stock: 'vault inventory reconciliation',
   wdForm: 'validated gift transfer payment form',
   WdRef: 'vault deposit reference',

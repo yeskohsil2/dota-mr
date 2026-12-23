@@ -10,10 +10,11 @@ import { Toaster } from '@yusufceng1z/ding-react'
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { Plus, RotateCw, ChevronRight } from 'lucide-react'
 import { api, liveToken, useMS, q, tg, demo, refresh, snap, stats, open, name, fmt, hpt, nav, tr, type St } from './data'
-import { Money, BSheet, Sticker } from './ui'
+import { Money, BSheet } from './ui'
 import { WalletBtn, Acc, Funds, Inventory, Activity, useProof } from './acc'
 import { NBar } from './nav'
-import { Mkt, NCard, Cards } from './mkt'
+import { Home, RadarSheet } from './home'
+import { Mkt, Cards } from './mkt'
 import { ChatGate } from './chat'
 import { Detail } from './detail'
 import { Adm } from './adm'
@@ -122,7 +123,8 @@ const App = () => {
     return () => clearTimeout(tm.current)
   }, [tab, el])
   useEffect(() => {
-    let last = performance.now(),
+    let samples = 6,
+      last = performance.now(),
       slow = 0,
       fast = 0,
       n = 0
@@ -131,8 +133,12 @@ const App = () => {
       if (dt > 0 && dt < 13 && ++fast === 12) document.body.classList.add('fast')
       if (dt > (fast >= 12 ? 16 : 26)) slow++
       last = t
-      if (++n < 180) handle = requestAnimationFrame(frame)
-      else if (slow > 45) document.body.classList.add('lite')
+      if (++n === 36) {
+        if (slow >= 10) document.body.classList.add('lite')
+        n = slow = 0
+        if (--samples === 0) return
+      }
+      handle = requestAnimationFrame(frame)
     }
     let handle = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(handle)
@@ -243,43 +249,7 @@ const App = () => {
             ) : tab === 3 ? (
               <Activity p={p} />
             ) : tab === 5 ? (
-              <section className="stack">
-                <h1>{tr('Главная', 'Home')}</h1>
-                <div className="glass stack">
-                  <small>{tr('Баланс', 'Balance')}</small>
-                  <div className="row big">
-                    <Money coin amt={s.bal.TON} />
-                    <Money coin amt={s.bal.XTR} cur="XTR" />
-                  </div>
-                  <div className="row">
-                    <button className="btn" onClick={() => open('dep')}>
-                      {tr('Пополнить', 'Deposit')}
-                    </button>
-                    <button className="btn alt" onClick={() => nav(1)}>
-                      {tr('Инвентарь', 'Inventory')} · {s.items.filter(v => v.ownerId === s.u.id).length}
-                    </button>
-                  </div>
-                </div>
-                <button className="line" onClick={() => nav(0)}>
-                  <h2>{tr('Новые лоты', 'Latest listings')}</h2>
-                  <ChevronRight />
-                </button>
-                <Cards>
-                  {s.items
-                    .filter(v => v.ls?.status === 'LISTED')
-                    .sort((a, b) => Date.parse(b.ls!.at) - Date.parse(a.ls!.at))
-                    .slice(0, 6)
-                    .map(it => (
-                      <NCard key={it.id} it={it} p={p} />
-                    ))}
-                </Cards>
-                {!s.items.some(it => it.ls?.status === 'LISTED') && (
-                  <div className="quiet">
-                    <Sticker id="home" small />
-                    <p>{tr('Пока нет лотов', 'No listings yet')}</p>
-                  </div>
-                )}
-              </section>
+              <Home p={p} />
             ) : (
               <Acc p={p} />
             )}
@@ -298,6 +268,7 @@ const App = () => {
         ]}
       />
       <AnimatePresence mode="wait">
+        {sheet === 'radar' && <RadarSheet key={sheet} p={p} />}
         {it && ['detail', 'buy', 'offer', 'wd', 'peek', 'reprice'].includes(sheet) && (
           <Detail sheet={sheet} key={sheet} it={it} p={p} />
         )}

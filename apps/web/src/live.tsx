@@ -49,10 +49,12 @@ type Job = { front: boolean; item: AnimationItem; size: Size; start: number; nex
 const jobs = new Set<Job>()
 const batch: Job[] = []
 const queue = new Set<() => void>()
+const boot = document.getElementById('boot')
+let loading = !!boot && !boot.style.opacity
 let raf = 0,
   rolling = 0
 const start = () => {
-  if (!raf && !rolling && !document.hidden && (queue.size || jobs.size)) raf = requestAnimationFrame(tick)
+  if (!loading && !raf && !rolling && !document.hidden && (queue.size || jobs.size)) raf = requestAnimationFrame(tick)
 }
 const tick = (now: number) => {
   raf = 0
@@ -128,6 +130,11 @@ const scroll = (e: Event) => {
     start()
   }, 105)
 }
+const resume = () => {
+  loading = false
+  start()
+}
+if (loading) boot?.addEventListener('reveal', resume, { once: true })
 document.addEventListener('scroll', scroll, { capture: true, passive: true })
 document.addEventListener('visibilitychange', start)
 const off = useMS.subscribe((s, prev) => {
@@ -137,6 +144,7 @@ const off = useMS.subscribe((s, prev) => {
 if (import.meta.hot)
   import.meta.hot.dispose(() => {
     off()
+    boot?.removeEventListener('reveal', resume)
     observer.disconnect()
     cancelAnimationFrame(raf)
     clearTimeout(rolling)

@@ -9,6 +9,7 @@ export const Snow = () => {
     const el = ref.current,
       ctx = el?.getContext('2d')
     if (!el || !ctx) return
+    const boot = document.getElementById('boot')
     let paused = !!useMS.getState().sheet,
       w = 0,
       h = 0,
@@ -30,7 +31,7 @@ export const Snow = () => {
     const resize = () => {
       w = el.clientWidth
       h = el.clientHeight
-      const d = Math.min(devicePixelRatio, 1.5)
+      const d = Math.min(devicePixelRatio, document.body.classList.contains('lite') ? 1 : 1.5)
       el.width = w * d
       el.height = h * d
       ctx.setTransform(d, 0, 0, d, 0, 0)
@@ -39,6 +40,10 @@ export const Snow = () => {
     }
     const draw = (now: number) => {
       const lite = document.body.classList.contains('lite')
+      if (lite && !reduce) {
+        ctx.clearRect(0, 0, w, h)
+        return
+      }
       if (document.body.classList.contains('rolling')) {
         frame = requestAnimationFrame(draw)
         return
@@ -77,11 +82,11 @@ export const Snow = () => {
           }
         }
       }
-      if (!paused && !reduce && !document.hidden) frame = requestAnimationFrame(draw)
+      if (!paused && !reduce && !document.hidden && !lite) frame = requestAnimationFrame(draw)
     }
     const resume = () => {
       cancelAnimationFrame(frame)
-      if (!document.hidden) draw(performance.now())
+      if (!document.hidden && (!boot || boot.style.opacity)) draw(performance.now())
     }
     const ro = new ResizeObserver(() => {
       resize()
@@ -93,11 +98,13 @@ export const Snow = () => {
       paused = !!s.sheet
       resume()
     })
+    boot?.addEventListener('reveal', resume, { once: true })
     ro.observe(el)
     document.addEventListener('visibilitychange', resume)
     return () => {
       cancelAnimationFrame(frame)
       off()
+      boot?.removeEventListener('reveal', resume)
       ro.disconnect()
       document.removeEventListener('visibilitychange', resume)
     }
