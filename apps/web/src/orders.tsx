@@ -4,7 +4,7 @@ import { toast } from '@yusufceng1z/ding-react'
 import { X } from 'lucide-react'
 import { ArrowsLeftRight, Basket, Crosshair } from './icons'
 import { minor, unit, split, type Bid, type It, type Rule } from '@/idx'
-import { act, open, api, demo, err, refresh, fmt, name, type Props } from './data'
+import { tr, act, open, api, demo, err, refresh, fmt, name, type Props } from './data'
 import { useHub, saveList, toggleList, acquired } from './hub'
 import { BSheet, Money, Swipe } from './ui'
 import { catalog } from './cat'
@@ -26,6 +26,9 @@ export const ItemActions = ({ it, mine }: { it: It; mine: boolean }) => {
       <button className="chip" onClick={() => open('sniper', it.id)}>
         <Crosshair aria-hidden size={16} />
         Снайпер
+      </button>
+      <button className="chip" onClick={() => open('similar', it.id)}>
+        {tr('Похожие', 'Similar')}
       </button>
       {pair.length === 2 && (
         <button className="chip active" onClick={() => open('pair')}>

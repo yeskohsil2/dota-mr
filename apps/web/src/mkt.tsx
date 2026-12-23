@@ -23,7 +23,9 @@ import { Catalog, GiftArt, background } from './cat'
 import { type It } from '@/idx'
 import { useMS, nav, open, set, hpt, fmt, val, row, diff, name, tr, type Props, type St } from './data'
 import { BSheet, Ton, Money, Chart, Empty } from './ui'
-export const fresh = (it: It) => Date.now() - Date.parse(it.ls?.at ?? it.at) < 600000
+import { defaults, filter, fresh, matches, type Criteria } from './find'
+import { Picks } from './picks'
+export { fresh }
 export const NCard = memo(({ it, p, list = false, action }: { it: It; p: Props; list?: boolean; action?: ReactNode }) => {
   useMS(s => s.lng)
   const { s } = p,
@@ -154,7 +156,6 @@ export const NCard = memo(({ it, p, list = false, action }: { it: It; p: Props; 
     </article>
   )
 })
-const defaults = { fields: [[], [], [], []] as string[][], min: '', max: '', cur: '', low: false, new: false }
 const Filter = ({ ls, p, f, apply }: { ls: It[]; p: Props; f: typeof defaults; apply: (v: typeof defaults) => void }) => {
   const [v, edit] = useState(f),
     [search, find] = useState(''),
@@ -253,16 +254,6 @@ const Filter = ({ ls, p, f, apply }: { ls: It[]; p: Props; f: typeof defaults; a
     </BSheet>
   )
 }
-const filter = (ls: It[], f: typeof defaults, p: Props) =>
-  ls.filter(
-    it =>
-      f.fields.every((arr, i) => !arr.length || arr.includes(i ? it.attr[i - 1]?.[0] : it.cId)) &&
-      (!f.cur || f.cur === it.ls?.cur) &&
-      (!f.new || fresh(it)) &&
-      (!f.low || diff(it, p) < 0) &&
-      val(it, p.s) >= Number(f.min) &&
-      (!f.max || val(it, p.s) <= Number(f.max))
-  )
 const Analytics = ({ p }: { p: Props }) => {
   const [k, sort] = useState<keyof St[number] | 'marketPrice'>('marketPrice'),
     [asc, flip] = useState(false),
@@ -412,19 +403,17 @@ export const Mkt = memo(({ p, el }: { p: Props; el: HTMLElement | null }) => {
     [f, apply] = useState(defaults)
   const query = search.trim().toLowerCase()
   const liked = useMemo(() => (fav ? new Set(s.fav) : null), [fav, s.fav])
-  const ls = useMemo(
-    () =>
-      s.items.filter(
-        it =>
-          it.ls &&
-          ['LISTED', 'RESERVED'].includes(it.ls.status) &&
-          (!liked || liked.has(it.id)) &&
-          (!col || it.cId === col) &&
-          (!query ||
-            [it.id, name(it.cId), '#' + it.id.split('-')[1], it.attr.flat()].join(' ').toLowerCase().includes(query))
-      ),
-    [s.items, liked, col, query]
-  )
+  const ls = useMemo(() => matches(s.items, col, query, liked), [s.items, col, query, liked])
+  const restore = (v: Criteria) => {
+    find(v.search)
+    set({ col: v.col })
+    like(v.fav)
+    view(v.list)
+    apply(v.f)
+    order(v.sort)
+    el?.scrollTo(0, 0)
+    open()
+  }
   const sorted = useMemo(
     () =>
       filter(ls, f, p).sort((a, b) => {
@@ -510,6 +499,7 @@ export const Mkt = memo(({ p, el }: { p: Props; el: HTMLElement | null }) => {
               <Radar size={17} />
               {tr('Радар цен', 'Price radar')}
             </button>
+            <Picks key={s.u.id} p={p} current={{ search, col, fav, list, sort, f }} restore={restore} />
             {st
               .filter(v => v.n)
               .map(v => (

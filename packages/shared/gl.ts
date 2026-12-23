@@ -1,4 +1,8 @@
 export const gl = {
+  Saved: 'saved market search',
+  Criteria: 'market search parameters',
+  Picks: 'saved search panel',
+  Related: 'similar gifts',
   dId: 'Dota ID',
   pub: 'public profile',
   showcase: 'featured gifts',

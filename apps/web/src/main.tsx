@@ -1,3 +1,4 @@
+import { Related } from './related'
 import { Island, Studio } from './studio'
 import { Club } from './club'
 import { Desk, Stream, Tools } from './desk'
@@ -317,6 +318,7 @@ const App = () => {
         {sheet === 'sniper' && <Sniper key={sheet} p={p} id={id} />}
         {['pair', 'seen'].includes(sheet) && <Desk key={sheet} p={p} sheet={sheet} />}
         {['counter', 'accept'].includes(sheet) && <Reply key={sheet} p={p} sheet={sheet} id={id} />}
+        {sheet === 'similar' && it && <Related key={sheet} it={it} p={p} />}
         {sheet === 'radar' && <RadarSheet key={sheet} p={p} />}
         {it && ['detail', 'buy', 'offer', 'wd', 'peek', 'reprice'].includes(sheet) && (
           <Detail sheet={sheet} key={sheet} it={it} p={p} />
