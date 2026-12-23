@@ -9,7 +9,7 @@ export const receive = async ({ gift: g, msgId: msg, fromId, refunded }: Api.Sav
     ownerId = fromId.userId.toString(),
     cId = id.split('-')[0]
   const it = await db.nft.findUnique({ where: { id }, select: { status: true, msg: true } })
-  if (it && (it.status !== 'WITHDRAWN' || it.msg === msg)) return 'known'
+  if (it && (it.status !== 'WITHDRAWN' || (it.msg != null && it.msg >= msg))) return 'known'
   if (!(await db.user.findUnique({ where: { id: ownerId }, select: { id: true } }))) return 'unknownUser'
   const attr = [Api.StarGiftAttributeModel, Api.StarGiftAttributeBackdrop, Api.StarGiftAttributePattern].map(kind => {
     const a = g.attributes.find(v => v instanceof kind)
@@ -26,6 +26,11 @@ export const receive = async ({ gift: g, msgId: msg, fromId, refunded }: Api.Sav
 export const reason = (e: unknown) => {
   if (!(e instanceof Error)) return 'UNKNOWN'
   const code = 'errorMessage' in e ? e.errorMessage : 'code' in e ? e.code : ''
+  if (
+    typeof code === 'string' &&
+    (transferWait(code) !== undefined || ['PAYMENT_REQUIRED', 'SAVED_STAR_GIFT_INVALID'].includes(code))
+  )
+    return code
   if (e instanceof RPCError && typeof code === 'string' && /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/.test(code) && code.length <= 80)
     return code
   if (e instanceof RPCError && Number.isInteger(e.code)) return 'RPC_' + e.code
@@ -47,6 +52,6 @@ export const reason = (e: unknown) => {
 }
 
 export const transferWait = (code: string) => {
-  const match = /^STARGIFT_TRANSFER_TOO_EARLY_(\d{1,10})$/.exec(code)
+  const match = /^STAR_?GIFT_TRANSFER_TOO_EARLY_(\d{1,10})$/.exec(code)
   return match ? Number(match[1]) : undefined
 }

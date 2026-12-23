@@ -214,7 +214,7 @@ await app.register(
         db.wallet.findUnique({ where: { uId } }),
         db.setting.findUnique({ where: { id: 'main' } }),
         db.nft.findMany({
-          where: { OR: [{ ownerId: uId, status: { not: 'WITHDRAWN' } }, { status: 'LISTED' }] },
+          where: { OR: [{ ownerId: uId, status: { in: ['HELD', 'PENDING', 'LISTED'] } }, { status: 'LISTED' }] },
           omit: { msg: true }
         }),
         db.listing.findMany({ where: { status: { in: ['LISTED', 'RESERVED', 'FROZEN'] } }, orderBy: { at: 'desc' } }),

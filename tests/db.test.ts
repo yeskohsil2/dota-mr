@@ -258,6 +258,43 @@ describe.skipIf(!process.env.TEST_DB)('PostgreSQL', async () => {
     await db.$disconnect()
   })
   const d = (op: Cmd['op'], id: string): Cmd => ({ op, key: randomUUID(), ids: [id], amt: '1000', cur: 'TON', bp: 500 })
+  it('Ручная передача отменяет бронь, обновляет флор и не трогает новый депозит', async () => {
+    const { detach } = await import('../apps/ub/stock')
+    const ref = { id: randomUUID(), ownerId: randomUUID(), msg: 45 },
+      cId = randomUUID(),
+      buyer = randomUUID()
+    await db.nft.create({ data: { ...ref, cId, attr: [], img: 'a' } })
+    await db.$transaction(t => post(t, randomUUID(), 'TON', '$ton', buyer, 5000n))
+    await act(ref.ownerId, d('sell', ref.id))
+    const l = await db.listing.findFirstOrThrow({ where: { cId } })
+    await act(buyer, d('reserve', l.id))
+    expect(await detach({ ...ref, msg: 44 }, true)).toBe(false)
+    expect(await detach(ref, true)).toBe(true)
+    expect(await detach(ref, true)).toBe(false)
+    await expect(act(buyer, d('buy', l.id))).rejects.toThrow()
+    expect(await bal(db, buyer, 'TON')).toBe(5000n)
+    expect(await db.listing.findUnique({ where: { id: l.id } })).toMatchObject({ status: 'CANCELLED', buyer: null })
+    expect(await db.floorTick.findFirst({ where: { cId }, orderBy: { id: 'desc' } })).toMatchObject({ pr: null })
+    expect(await db.nft.findUnique({ where: { id: ref.id } })).toMatchObject({ status: 'WITHDRAWN' })
+  })
+  it.each([true, false])(
+    'Останавливает повторную отправку при ручном выводе, получатель подтверждён %s',
+    async delivered => {
+      const { detach } = await import('../apps/ub/stock')
+      const { claimWd } = await import('../apps/bot/idx')
+      const ref = { id: randomUUID(), ownerId: randomUUID(), msg: 47 }
+      await db.nft.create({ data: { ...ref, status: 'PENDING', cId: 'test', attr: [], img: 'a' } })
+      const w = await db.withdrawal.create({ data: { nId: ref.id, uId: ref.ownerId, status: 'QUEUED', free: true } })
+      expect(await detach(ref, delivered)).toBe(true)
+      expect(await claimWd(w.id)).toBe(false)
+      expect(await db.nft.findUnique({ where: { id: ref.id } })).toMatchObject({
+        status: delivered ? 'WITHDRAWN' : 'MISSING'
+      })
+      expect(await db.withdrawal.findUnique({ where: { id: w.id } })).toMatchObject({
+        status: delivered ? 'WITHDRAWN' : 'REVIEW'
+      })
+    }
+  )
   it('Записывает смены флора, пропускает повторы и возвращает лот после брони', async () => {
     const { expire } = await import('../apps/api/floor')
     const cId = randomUUID(),

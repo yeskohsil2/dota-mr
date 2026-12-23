@@ -1,3 +1,5 @@
+import { detach, outside } from './stock'
+import { wdForm, recheck, sendGift } from './transfer'
 import { receive, reason, transferWait } from './gift'
 import { TelegramClient, Api } from 'telegram'
 import { StringSession } from 'telegram/sessions/index.js'
@@ -47,17 +49,30 @@ const start = async () => {
     { connection, concurrency: 3, limiter: { max: 6, duration: 1000 } }
   )
   chat.on('error', () => console.error('Chat queue unavailable'))
+  const vault = me.id.toString()
+  let absent = new Map<string, number>(),
+    sendingId = '',
+    cursor = ''
   const sync = async () => {
+    const seen = new Map<string, Api.SavedStarGift>(),
+      offsets = new Set<string>()
+    let total = 0,
+      expected = 0
     const counts = { ignored: 0, noSender: 0, noMessage: 0, known: 0, unknownUser: 0, credited: 0, regular: 0 }
     stage = 'connect'
     if (!cl.connected) await cl.connect()
     let offset = ''
     do {
+      ok(!offsets.has(offset))
+      offsets.add(offset)
       stage = 'GetSavedStarGifts'
       const page: Api.payments.SavedStarGifts = await cl.invoke(
         new Api.payments.GetSavedStarGifts({ peer: new Api.InputPeerSelf(), offset, limit: 100 })
       )
+      expected = Math.max(expected, page.count)
+      total += page.gifts.length
       for (const saved of page.gifts) {
+        if (saved.gift instanceof Api.StarGiftUnique && !saved.refunded) seen.set(saved.gift.slug, saved)
         if (saved.gift instanceof Api.StarGift) {
           stage = 'stars'
           counts.regular++
@@ -77,6 +92,63 @@ const start = async () => {
       }
       offset = page.nextOffset ?? ''
     } while (offset)
+    stage = 'stock'
+    if (total >= expected) {
+      const rows = await db.nft.findMany({
+        where: { status: { in: ['HELD', 'PENDING', 'LISTED'] }, msg: { not: null } },
+        orderBy: { id: 'asc' },
+        select: { id: true, msg: true, ownerId: true, status: true, wdUntil: true }
+      })
+      const missing = new Map<string, number>()
+      let probes = 0
+      const start = rows.findIndex(v => v.id === cursor) + 1
+      if (start) rows.push(...rows.splice(0, start))
+      for (const it of rows) {
+        const { id, msg, ownerId, wdUntil } = it
+        if (!msg || sendingId === id) continue
+        const saved = seen.get(id)
+        if (!saved) missing.set(id, msg)
+        if (probes >= 10) continue
+        try {
+          if (!saved) {
+            if (absent.get(id) !== msg) continue
+            cursor = id
+            probes++
+            const ref = { id, msg, ownerId }
+            const result = await outside(cl, ref, vault)
+            if (!result || sendingId === id || !(await detach(ref, result === 'delivered'))) continue
+            console.info('ub manual transfer', JSON.stringify({ id, result }))
+            await live()
+            if (result === 'delivered') void run(notify(ownerId, 'Передача подарка подтверждена в Telegram · ' + id))
+            else void run(notify(cfg.ADM, 'Подарок отсутствует в хранилище, проверьте получателя · ' + id))
+            continue
+          }
+          if (it.status !== 'HELD' || !wdUntil || +wdUntil <= Date.now() || saved.msgId !== msg) continue
+          if (!(await rd.set('wd:probe:' + vault + ':' + msg, '1', 'EX', 300, 'NX'))) continue
+          cursor = id
+          probes++
+          const toId = await peer(ownerId)
+          if (!toId || toId.userId.toString() !== ownerId) continue
+          const until = await recheck(cl, saved, toId, env.TRANSFER_CAP)
+          if (until === undefined || (until && Math.abs(+wdUntil - +until) < 3000)) continue
+          const r = await db.nft.updateMany({
+            where: { id, ownerId, msg, wdUntil, status: 'HELD' },
+            data: { wdUntil: until }
+          })
+          if (r.count) {
+            await live()
+            if (!until) void run(notify(ownerId, 'Блокировка снята. Можно повторить вывод ' + id))
+          }
+        } catch (e) {
+          if (e instanceof Error && 'seconds' in e) throw e
+          console.warn('ub stock check', JSON.stringify({ id, code: reason(e) }))
+        }
+      }
+      absent = missing
+    } else {
+      absent.clear()
+      console.warn('ub incomplete inventory', JSON.stringify({ expected, total }))
+    }
     stage = 'redis'
     await rd.set('ub', 'online', 'EX', 120)
     console.info('ub sync', JSON.stringify(counts))
@@ -87,6 +159,7 @@ const start = async () => {
     try {
       await sync()
     } catch (e) {
+      absent.clear()
       delay = e instanceof Error && 'seconds' in e ? Number(e.seconds) + 1 : 60
       console.error('ub sync failed', stage, reason(e), 'retrySeconds', delay)
     } finally {
@@ -114,33 +187,36 @@ const start = async () => {
         const info = await cl.invoke(new Api.payments.GetSavedStarGift({ stargift: [stargift] }))
         step = 'verifyGift'
         const saved = info.gifts[0]
-        ok(saved && saved.gift instanceof Api.StarGiftUnique && saved.gift.slug === it.id)
+        ok(
+          saved &&
+            !saved.refunded &&
+            saved.msgId === it.msg &&
+            saved.gift instanceof Api.StarGiftUnique &&
+            saved.gift.slug === it.id
+        )
+        const owner = saved.gift.ownerId
+        ok(!owner || (owner instanceof Api.PeerUser && owner.userId.toString() === vault))
         step = 'transferCap'
         cost = Number(saved.transferStars ?? 0)
-        ok(cost <= env.TRANSFER_CAP)
+        ok(Number.isSafeInteger(cost) && cost >= 0 && cost <= env.TRANSFER_CAP)
         step = 'GetPaymentForm'
-        const invoice = new Api.InputInvoiceStarGiftTransfer({ stargift, toId })
-        const form = cost ? await cl.invoke(new Api.payments.GetPaymentForm({ invoice })) : null
-        step = 'verifyPrice'
-        if (form)
-          ok(
-            form instanceof Api.payments.PaymentFormStarGift &&
-              form.invoice.currency === 'XTR' &&
-              form.invoice.prices.reduce((a, v) => a + Number(v.amount), 0) === cost
-          )
+        const form = cost ? await wdForm(cl, stargift, toId, env.TRANSFER_CAP, cost) : null
         step = 'claim'
         if (!(await claimWd(id))) return
         console.info('ub withdrawal', JSON.stringify({ id, attempt: job.attemptsMade + 1, cost, cap: env.TRANSFER_CAP }))
         sending = true
+        sendingId = it.id
         await live()
-        step = form ? 'SendStarsForm' : 'TransferStarGift'
-        if (form) {
-          const paid = await cl.invoke(new Api.payments.SendStarsForm({ formId: form.formId, invoice }))
-          ok(paid instanceof Api.payments.PaymentResult)
-        } else await cl.invoke(new Api.payments.TransferStarGift({ stargift, toId }))
+        await sendGift(cl, stargift, toId, env.TRANSFER_CAP, form, (v, price) => {
+          step = v
+          if (price !== undefined) cost = price
+        })
         step = 'confirm'
         await db.$transaction([
-          db.nft.update({ where: { id: it.id, ownerId: w.uId, status: 'PENDING' }, data: { status: 'WITHDRAWN' } }),
+          db.nft.update({
+            where: { id: it.id, ownerId: w.uId, msg: it.msg, status: 'PENDING' },
+            data: { status: 'WITHDRAWN', wdUntil: null }
+          }),
           db.withdrawal.update({ where: { id, status: 'SENDING' }, data: { status: 'WITHDRAWN' } })
         ])
         await run(notify(w.uId, 'Подарок отправлен ' + it.id))
@@ -169,7 +245,7 @@ const start = async () => {
           }
           return
         }
-        if (sending && !(e instanceof Error && 'errorMessage' in e)) {
+        if (sending && step !== 'GetPaymentForm' && !(e instanceof Error && 'errorMessage' in e)) {
           await db.withdrawal.update({ where: { id, status: 'SENDING' }, data: { status: 'REVIEW' } })
           await notify(cfg.ADM, 'Сверьте перевод ' + id)
           return
@@ -184,6 +260,7 @@ const start = async () => {
         } else await db.withdrawal.update({ where: { id, status: 'QUEUED' }, data: { status: 'REFUNDING' } })
         await notify(cfg.ADM, `Сбой перевода ${id} · ${step} · ${code}${retryAt ? ' · Передача доступна с ' + retryAt : ''}`)
       } finally {
+        sendingId = ''
         await live()
       }
     },

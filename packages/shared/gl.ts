@@ -1,4 +1,7 @@
 export const gl = {
+  stock: 'vault inventory reconciliation',
+  wdForm: 'validated gift transfer payment form',
+  WdRef: 'vault deposit reference',
   Prefs: 'profile settings',
   FPS: 'frame rate presets',
   Fps: 'target frame rate',
