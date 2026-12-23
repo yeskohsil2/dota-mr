@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
-import { ArrowsLeftRight, Basket, Crosshair, X } from './icons'
+import { X } from 'lucide-react'
+import { ArrowsLeftRight, Basket, Crosshair } from './icons'
 import { minor, unit, split, type Bid, type It, type Rule } from '@/idx'
 import { act, open, api, demo, err, refresh, fmt, name, type Props } from './data'
 import { useHub, saveList, toggleList, acquired } from './hub'
@@ -14,16 +15,16 @@ export const ItemActions = ({ it, mine }: { it: It; mine: boolean }) => {
     <div className="row quick">
       {!mine && l?.status === 'LISTED' && (
         <button className="chip" aria-pressed={cart.includes(l.id)} onClick={() => toggleList('cart', l.id)}>
-          <Basket size={16} />
+          <Basket aria-hidden size={16} />
           {cart.includes(l.id) ? 'Убрать' : 'В корзину'}
         </button>
       )}
       <button className="chip" aria-pressed={pair.includes(it.id)} onClick={() => toggleList('pair', it.id)}>
-        <ArrowsLeftRight size={16} />
+        <ArrowsLeftRight aria-hidden size={16} />
         {pair.includes(it.id) ? 'Убрать из пары' : 'Сравнить'}
       </button>
       <button className="chip" onClick={() => open('sniper', it.id)}>
-        <Crosshair size={16} />
+        <Crosshair aria-hidden size={16} />
         Снайпер
       </button>
       {pair.length === 2 && (

@@ -1,4 +1,3 @@
-import { IconContext } from '@phosphor-icons/react/dist/lib/context'
 import { Island, Studio } from './studio'
 import { Club } from './club'
 import { Desk, Stream, Tools } from './desk'
@@ -14,7 +13,7 @@ import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { TonConnectUIProvider } from '@tonconnect/ui-react'
 import { Toaster } from '@yusufceng1z/ding-react'
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
-import { Tag, Pulse, Plus, ArrowClockwise, CaretRight } from './icons'
+import { Plus, RotateCw, ChevronRight } from 'lucide-react'
 import { api, liveToken, useMS, q, tg, demo, refresh, snap, stats, open, name, fmt, hpt, nav, tr, type St } from './data'
 import { Money, BSheet } from './ui'
 import { WalletBtn, Acc, Funds, Inventory, Activity, useProof } from './acc'
@@ -247,7 +246,7 @@ const App = () => {
             <button onClick={() => refresh()}>Повторить</button>
           </div>
         )}
-        {isFetching && <ArrowClockwise size={16} className="spin" />}
+        {isFetching && <RotateCw size={16} className="spin" />}
         <AnimatePresence initial={false} mode="popLayout">
           <motion.div
             key={tab}
@@ -335,26 +334,26 @@ const App = () => {
             <Tools />
             <button className="line" onClick={() => open('stream')}>
               Лента рынка
-              <CaretRight />
+              <ChevronRight />
             </button>
             <button className="line" onClick={() => open('club', '')}>
               Dota ID
-              <CaretRight />
+              <ChevronRight />
             </button>
             <div className="actions">
               <button className="line" onClick={() => nav(2)}>
                 <span className="row">
-                  <Tag weight="duotone" />
+                  <i className="repo shop" aria-hidden />
                   {tr('Продать', 'Sell')}
                 </span>
-                <CaretRight />
+                <ChevronRight />
               </button>
               <button className="line" onClick={() => nav(3)}>
                 <span className="row">
-                  <Pulse weight="duotone" />
+                  <i className="repo activity" aria-hidden />
                   {tr('Активность', 'Activity')}
                 </span>
-                <CaretRight />
+                <ChevronRight />
               </button>
             </div>
           </BSheet>
@@ -392,17 +391,15 @@ if (!demo) {
   if (tg.isVersionAtLeast('7.10')) tg.setBottomBarColor('#08080a')
 }
 createRoot(document.getElementById('root')!).render(
-  <IconContext.Provider value={{ size: 24, weight: 'regular', 'aria-hidden': true, focusable: false }}>
-    <MotionConfig reducedMotion="user">
-      <QueryClientProvider client={q}>
-        <Snow />
-        <Gate>
-          <TonConnectUIProvider manifestUrl={location.origin + '/tonconnect-manifest.json'}>
-            <App />
-          </TonConnectUIProvider>
-        </Gate>
-        <Toaster position="top-center" theme="dark" />
-      </QueryClientProvider>
-    </MotionConfig>
-  </IconContext.Provider>
+  <MotionConfig reducedMotion="user">
+    <QueryClientProvider client={q}>
+      <Snow />
+      <Gate>
+        <TonConnectUIProvider manifestUrl={location.origin + '/tonconnect-manifest.json'}>
+          <App />
+        </TonConnectUIProvider>
+      </Gate>
+      <Toaster position="top-center" theme="dark" />
+    </QueryClientProvider>
+  </MotionConfig>
 )

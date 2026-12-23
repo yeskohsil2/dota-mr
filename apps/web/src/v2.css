@@ -185,13 +185,6 @@
 .tools-v2 svg [opacity='0.2'] {
   opacity: 0.36;
 }
-.dock .glyph {
-  display: block;
-}
-.dock .nav button:not(.current),
-.dock .orb:not(.current) {
-  color: #b8b8bf;
-}
 .tools-v2 b {
   position: absolute;
   top: -5px;

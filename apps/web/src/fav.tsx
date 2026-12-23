@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { Heart } from './icons'
+import { Heart } from 'lucide-react'
 import { api, demo, err, q, refresh } from './data'
 import type { Snap, Cmd } from '@/idx'
 const usePending = create(() => new Map<string, boolean>())
@@ -37,7 +37,7 @@ export const Fav = ({ id, initial, card = false }: { id: string; initial: boolea
       className={'fav' + (card ? ' heart' : '') + (liked ? ' red' : '')}
       onClick={() => void toggle(id, initial)}
     >
-      <Heart size={card ? 18 : 24} weight={liked ? 'fill' : 'regular'} />
+      <Heart size={card ? 18 : 24} fill={liked ? 'currentColor' : 'none'} />
     </button>
   )
 }

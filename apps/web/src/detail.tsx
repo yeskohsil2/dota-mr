@@ -7,7 +7,7 @@ import { ChatGate } from './chat'
 import { GiftArt, tint } from './cat'
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { CaretRight, Star, Check } from './icons'
+import { ChevronRight, Star, Check } from 'lucide-react'
 import { WD_ST, minor, split, unit, type It } from '@/idx'
 import { stamp, source } from './quotes'
 import { api, tr, open, set, act, demo, name, diff, fmt, val, type Props, nav } from './data'
@@ -243,7 +243,7 @@ export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) =>
           }}
         >
           {name(it.cId)}
-          <CaretRight size={16} />
+          <ChevronRight size={16} />
         </button>
         <small>Владелец · {mine ? 'Вы' : it.ownerId}</small>
         <Fav id={it.id} initial={s.fav.includes(it.id)} />

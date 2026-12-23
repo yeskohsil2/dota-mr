@@ -4,7 +4,7 @@ import { useReducedMotion } from 'framer-motion'
 import { useMS, q as queries } from './data'
 import { useEffect, useState, useRef, type ReactElement, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Check, MagnifyingGlass } from './icons'
+import { ArrowLeft, Check, Search } from 'lucide-react'
 import { BSheet } from './ui'
 import { tr, type Props } from './data'
 import type { It } from '@/idx'
@@ -298,7 +298,7 @@ export const Catalog = ({ p, show }: { p: Props; show: (id: string) => void }) =
       ) : (
         <>
           <label className="search catsearch">
-            <MagnifyingGlass size={18} />
+            <Search size={18} />
             <input type="search" placeholder="Коллекция или модель" value={q} onChange={e => find(e.target.value)} />
           </label>
           <small>
