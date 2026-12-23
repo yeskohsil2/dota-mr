@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Eye, EyeOff, Check, AudioLines, Smartphone, Sun, ArrowUpRight, LoaderCircle } from 'lucide-react'
+import { Eye, EyeSlash, Check, Waveform, DeviceMobile, Sun, ArrowUpRight, SpinnerGap } from './icons'
 import { toast } from '@yusufceng1z/ding-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useHub, pref, arm, tone, flash, themes, bind, saveList } from './hub'
@@ -14,7 +14,7 @@ export const EyeBtn = () => {
       aria-pressed={hidden}
       onClick={() => pref('privacy', !hidden, hidden ? 'Баланс виден' : 'Баланс скрыт')}
     >
-      {hidden ? <EyeOff size={18} /> : <Eye size={18} />}
+      {hidden ? <EyeSlash size={18} /> : <Eye size={18} />}
     </button>
   )
 }
@@ -80,9 +80,9 @@ export const Studio = () => {
       <div className="pref-box">
         {(
           [
-            ['sound', AudioLines, 'Звуки сделок'],
+            ['sound', Waveform, 'Звуки сделок'],
             ['aura', Sun, 'Подсветка NFT'],
-            ['shake', Smartphone, 'Встряхнуть для обновления']
+            ['shake', DeviceMobile, 'Встряхнуть для обновления']
           ] as const
         ).map(([k, Icon, title]) => (
           <button
@@ -104,7 +104,7 @@ export const Studio = () => {
               }
             }}
           >
-            <Icon size={18} />
+            <Icon size={20} weight="duotone" />
             {title}
             <span className="knob" />
           </button>
@@ -183,7 +183,7 @@ export const Island = ({ p: { s } }: { p: Props }) => {
             else nav(3)
           }}
         >
-          {island ? <Check size={17} /> : <LoaderCircle className="turn" size={17} />}
+          {island ? <Check size={17} /> : <SpinnerGap className="turn" size={17} />}
           <span role="status">{text}</span>
           <ArrowUpRight size={16} />
         </motion.button>

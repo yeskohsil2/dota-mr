@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { LoaderCircle, RotateCw, MessageCircle } from 'lucide-react'
+import { SpinnerGap, ArrowClockwise, ChatCircleText } from './icons'
 import { api, tg } from './data'
 export const ChatGate = ({ vault, children, skip = false }: { vault: string; children: ReactNode; skip?: boolean }) => {
   const {
@@ -34,7 +34,7 @@ export const ChatGate = ({ vault, children, skip = false }: { vault: string; chi
   if (isFetching && (!data?.found || Date.now() - updated >= 120000))
     return (
       <p className="row justify-center min-h-24" role="status" aria-busy="true">
-        <LoaderCircle className="motion-safe:animate-spin" size={20} />
+        <SpinnerGap className="motion-safe:animate-spin" size={20} />
         Проверяем чат с @{vault}…
       </p>
     )
@@ -62,12 +62,12 @@ export const ChatGate = ({ vault, children, skip = false }: { vault: string; chi
             }
           }}
         >
-          <MessageCircle size={19} />
+          <ChatCircleText size={19} />
           Открыть чат
         </a>
       )}
       <button className="btn alt" onClick={() => void refetch()} disabled={isFetching}>
-        <RotateCw size={18} />
+        <ArrowClockwise size={18} />
         Проверить ещё раз
       </button>
     </>

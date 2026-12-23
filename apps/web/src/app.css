@@ -61,8 +61,7 @@ button:disabled {
   opacity: 0.4;
   cursor: default;
 }
-svg.lucide {
-  stroke-width: 1.75;
+svg[viewBox='0 0 256 256'] {
   flex-shrink: 0;
 }
 h1 {
@@ -231,7 +230,7 @@ header.glass {
 .balance .money {
   font-size: 15px;
 }
-.balance > .lucide {
+.balance > svg {
   color: var(--text-2);
 }
 main {
@@ -1541,25 +1540,6 @@ section.inventory {
   overflow: hidden;
   -webkit-touch-callout: none;
 }
-.repo {
-  display: block;
-  width: 24px;
-  height: 24px;
-  background: currentColor;
-  mask: center/contain no-repeat;
-  flex: none;
-}
-.repo.other {
-  mask-image: url('/other.svg');
-  width: calc(var(--size) * 0.48);
-  height: calc(var(--size) * 0.43);
-}
-.repo.shop {
-  mask-image: url('/shop.svg');
-}
-.repo.activity {
-  mask-image: url('/activity.svg');
-}
 .consent {
   margin: auto;
   width: min(100%, 520px);
@@ -1936,7 +1916,7 @@ section.inventory {
   width: 18px;
   color: var(--text-2);
 }
-.actions .repo {
+.actions .row > svg {
   width: 26px;
   height: 26px;
   margin: 7px;
@@ -2342,17 +2322,6 @@ section.home {
     radial-gradient(ellipse at 100% 0, var(--accent-soft), transparent 75%),
     linear-gradient(125deg, var(--surface-3), var(--surface-1));
   box-shadow: inset 0 1px var(--stroke-strong);
-}
-.vault-card > svg {
-  position: absolute;
-  z-index: -1;
-  right: 0;
-  top: 0;
-  height: 100%;
-  fill: none;
-  stroke: var(--accent-glow);
-  stroke-width: 0.9;
-  pointer-events: none;
 }
 .vault-card > .big {
   flex-wrap: wrap;

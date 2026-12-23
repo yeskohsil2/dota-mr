@@ -1,7 +1,7 @@
 import { Portfolio, Tools, Stream } from './desk'
 import { useHub } from './hub'
 import { memo, useMemo } from 'react'
-import { Plus, Box, ArrowUpRight, ChevronRight, Radar as Scope } from 'lucide-react'
+import { Plus, Gift, ArrowUpRight, CaretRight, Broadcast as Scope } from './icons'
 import { deals } from './calc'
 import { tr, set, nav, open, name, fmt, useMS, type Props } from './data'
 import { BSheet, Money, Sticker, Ton } from './ui'
@@ -56,7 +56,7 @@ const Radar = ({ p, full = false }: { p: Props; full?: boolean }) => {
         <Scope size={21} />
         <h2>{title}</h2>
         {!list.length && <small>{tr('Как работает', 'How it works')}</small>}
-        <ChevronRight size={19} />
+        <CaretRight size={19} />
       </button>
       {list.length > 0 && body}
     </div>
@@ -97,16 +97,11 @@ export const Home = memo(({ p }: { p: Props }) => {
           </div>
           <button className="chip" onClick={() => open('club', '')}>
             Dota ID
-            <ChevronRight size={16} />
+            <CaretRight size={16} />
           </button>
         </div>
       )}
       <div className="vault-card">
-        <svg viewBox="0 0 260 190" aria-hidden="true">
-          {Array.from({ length: 14 }, (_, i) => (
-            <path key={i} d={`M${30 + i * 7} 230 Q${90 + i * 10} 88 ${178 + i * 9} ${72 + i * 5} T340 -20`} />
-          ))}
-        </svg>
         {classic ? (
           <>
             {' '}
@@ -121,7 +116,7 @@ export const Home = memo(({ p }: { p: Props }) => {
                 {tr('Пополнить', 'Deposit')}
               </button>
               <button className="btn alt" onClick={() => nav(1)}>
-                <Box size={16} />
+                <Gift size={16} />
                 {tr('Инвентарь', 'Inventory')}
                 <span>{n}</span>
               </button>
@@ -203,7 +198,7 @@ export const Home = memo(({ p }: { p: Props }) => {
             <div>
               <button className="home-link" onClick={() => open('seen')}>
                 <h2>Вы смотрели</h2>
-                <ChevronRight />
+                <CaretRight />
               </button>
               <div className="seen-strip scroll">
                 {recent.map(v => (

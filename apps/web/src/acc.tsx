@@ -5,7 +5,7 @@ import { memo, useMemo, useState, useEffect, useRef } from 'react'
 import { useView } from './live'
 import { useTonConnectUI, useTonWallet } from '@tonconnect/ui-react'
 import { useQuery } from '@tanstack/react-query'
-import { Wallet, Copy, Check, Star, Clock3, ArrowDownToLine, ChevronRight, ExternalLink, Box } from 'lucide-react'
+import { Wallet, Copy, Check, Star, Clock, DownloadSimple, CaretRight, ArrowSquareOut, Gift } from './icons'
 import { WD_ST, unit, minor, split, type Cmd } from '@/idx'
 import { api, set, useMS, demo, act, err, refresh, fmt, tr, open, nav, name, row, val, type Props } from './data'
 import { useWdUntil, Avatar, Money, Sticker, Glass, BSheet, Empty, Chart, Swipe } from './ui'
@@ -38,7 +38,7 @@ export const WalletBtn = ({ p }: { p: Props }) => {
         }
       }}
     >
-      <Wallet size={19} />
+      <Wallet size={21} weight="duotone" />
       <span>{s.address ? short(s.address) : tr('Кошелёк', 'Wallet')}</span>
     </button>
   )
@@ -166,7 +166,7 @@ export const Acc = ({ p }: { p: Props }) => {
       </div>
       <button className="line" onClick={() => open('club', '')}>
         Dota ID и достижения
-        <ChevronRight />
+        <CaretRight />
       </button>
       <Glass cls="stack">
         <div className="row between">
@@ -234,28 +234,28 @@ export const Acc = ({ p }: { p: Props }) => {
       )}
       <button className="line" onClick={() => open('studio')}>
         Оформление и эффекты
-        <ChevronRight />
+        <CaretRight />
       </button>
       <Prefs ntf={u.ntf} />
       {s.adm && (
         <button className="line" onClick={() => open('adm')}>
           Управление
-          <ChevronRight />
+          <CaretRight />
         </button>
       )}
       {s.support && (
         <a className="line" href={'https://t.me/' + s.support}>
           Поддержка
-          <ExternalLink size={17} />
+          <ArrowSquareOut size={17} />
         </a>
       )}
       <button className="line" onClick={() => open('terms')}>
         Условия пользования
-        <ChevronRight />
+        <CaretRight />
       </button>
       <button className="line" onClick={() => open('privacy')}>
         Политика конфиденциальности
-        <ChevronRight />
+        <CaretRight />
       </button>
       <small>Dota Market 2.0 · {demo ? 'Демо' : 'Telegram'}</small>
     </section>
@@ -300,7 +300,7 @@ const WdClock = ({ at }: { at: string }) => {
     .join(':')
   return (
     <span className="wd-clock" ref={ref}>
-      <Clock3 size={14} />
+      <Clock size={14} />
       <time dateTime={at}>
         {days ? days + tr(' д. ', 'd ') : ''}
         {time}
@@ -385,7 +385,7 @@ export const Inventory = memo(({ p, sell = false }: { p: Props; sell?: boolean }
         <h1>{sell ? tr('Продать', 'Sell') : tr('Инвентарь', 'Inventory')}</h1>
         {!sell && (
           <button className="chip" onClick={() => open('receive')}>
-            <ArrowDownToLine size={16} />
+            <DownloadSimple size={16} />
             Внести NFT
           </button>
         )}
@@ -595,7 +595,7 @@ export const Activity = memo(({ p }: { p: Props }) => {
       <h1>{tr('Активность', 'Activity')}</h1>
       <button className="line" onClick={() => open('stream')}>
         Лента рынка
-        <ChevronRight />
+        <CaretRight />
       </button>
       {s.off.map(b => {
         const it = s.items.find(v => v.ls?.id === b.lId)
@@ -635,7 +635,7 @@ export const Activity = memo(({ p }: { p: Props }) => {
           <div key={v.id}>
             {(!i || date(rows[i - 1].at) !== date(v.at)) && <small>{date(v.at)}</small>}
             <button className="line" onClick={() => detail(id === v.id ? '' : v.id)}>
-              {it ? <img className="avatar" loading="lazy" decoding="async" src={it.img} /> : <Box />}
+              {it ? <img className="avatar" loading="lazy" decoding="async" src={it.img} /> : <Gift />}
               <div className="mr-auto text-left">
                 {labels[v.op]}
                 <br />

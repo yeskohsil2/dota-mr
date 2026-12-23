@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Award, Diamond, Star, Crown, Target, Layers, ShoppingBag, Check, Copy } from 'lucide-react'
+import { Trophy, Diamond, Star, Crown, Target, Stack, Handshake, Check, Copy } from './icons'
 import { toast } from '@yusufceng1z/ding-react'
 import type { Member } from '@/idx'
 import { api, err, refresh, fmt, demo, type Props } from './data'
@@ -8,9 +8,9 @@ import { BSheet } from './ui'
 const badges = [
   ['Founder', 'Первые 100 участников', Crown],
   ['Early Bird', 'Первые 1 000 участников', Star],
-  ['Collector', '50 NFT в коллекции', Layers],
-  ['Trader', '100 сделок', ShoppingBag],
-  ['Whale', 'Оборот от 1 000 TON', Award],
+  ['Collector', '50 NFT в коллекции', Stack],
+  ['Trader', '100 сделок', Handshake],
+  ['Whale', 'Оборот от 1 000 TON', Trophy],
   ['Diamond Hands', '90 дней владения', Diamond],
   ['Sniper', 'Покупка ниже флора на 15%', Target]
 ] as const
@@ -113,7 +113,7 @@ export const Club = ({ p: { s }, id }: { p: Props; id: string }) => {
       <div className="badges">
         {badges.map(([label, desc, Icon], i) => (
           <div key={label} data-on={on[i]}>
-            <Icon size={23} />
+            <Icon size={24} weight={on[i] ? 'fill' : 'duotone'} />
             <div>
               <b>{label}</b>
               <small>{desc}</small>

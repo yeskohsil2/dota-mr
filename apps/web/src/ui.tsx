@@ -2,7 +2,7 @@ import { Live, packSrc, type Pack, type Duck } from './live'
 import { stamp } from './quotes'
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { motion, useReducedMotion, useDragControls, useIsPresent } from 'framer-motion'
-import { LockKeyhole, ArrowRight, X, Star } from 'lucide-react'
+import { LockKey, ArrowRight, X, Star } from './icons'
 import { unit, type Snap } from '@/idx'
 import { open, hpt, fmt } from './data'
 export const Ton = ({ size = 17 }: { size?: number }) => (
@@ -66,7 +66,7 @@ export const Money = ({
       ) : cur === 'TON' ? (
         <Ton />
       ) : (
-        <Star size={16} fill="var(--stars)" color="var(--stars)" />
+        <Star size={16} weight="fill" color="var(--stars)" />
       )}
       <span className="amount" key={coin ? cur : String(amt)}>
         {coin ? [...a].map((n, i) => <span key={a.length - i + n}>{n}</span>) : a}
@@ -218,7 +218,7 @@ export const Swipe = ({
           }
         }}
       >
-        {disabled ? <LockKeyhole size={20} /> : <ArrowRight />}
+        {disabled ? <LockKey size={20} /> : <ArrowRight />}
       </motion.button>
     </div>
   )

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Bell, Check, Gauge, Languages, PlayCircle, Snowflake, Vibrate } from 'lucide-react'
+import { Bell, Check, Speedometer, Translate, PlayCircle, Snowflake, Vibrate } from './icons'
 import { toast } from '@yusufceng1z/ding-react'
 import { act, set, tr, useMS } from './data'
 import { FPS } from './fps'
@@ -29,7 +29,7 @@ export const Prefs = ({ ntf }: { ntf: boolean }) => {
       <div className="pref-box">
         <fieldset>
           <legend>
-            <Gauge size={19} />
+            <Speedometer size={19} />
             {tr('Плавность', 'Smoothness')}
           </legend>
           <div className="speeds">
@@ -50,7 +50,7 @@ export const Prefs = ({ ntf }: { ntf: boolean }) => {
                     <small>FPS</small>
                   </span>
                   <span>{names[i]}</span>
-                  {fps === n && <Check aria-hidden size={14} strokeWidth={2.5} />}
+                  {fps === n && <Check aria-hidden size={14} weight="bold" />}
                 </span>
               </label>
             ))}
@@ -81,7 +81,7 @@ export const Prefs = ({ ntf }: { ntf: boolean }) => {
               } else if (save(key, value, msg)) set({ [key]: !on })
             }}
           >
-            <Icon size={19} />
+            <Icon size={20} weight="duotone" />
             {title}
             <span className="knob" aria-hidden />
           </button>
@@ -93,7 +93,7 @@ export const Prefs = ({ ntf }: { ntf: boolean }) => {
             if (save('lng', lang, lang === 'ru' ? 'Язык · Русский' : 'Language · English')) set({ lng: lang })
           }}
         >
-          <Languages size={19} />
+          <Translate size={19} />
           {tr('Язык', 'Language')}
           <b>{lng === 'ru' ? 'Русский' : 'English'}</b>
         </button>

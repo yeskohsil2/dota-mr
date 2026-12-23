@@ -4,21 +4,21 @@ import { memo, useMemo, useState, useRef, useEffect, type ReactNode } from 'reac
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
-  Radar,
+  Broadcast,
   BookOpen,
   Heart,
-  Search,
+  MagnifyingGlass,
   SlidersHorizontal,
-  LayoutGrid,
+  SquaresFour,
   List,
-  ChartNoAxesCombined,
+  ChartLineUp,
   ArrowUp,
   ArrowDown,
   Check,
-  Layers,
-  Clock3,
+  Stack,
+  Clock,
   X
-} from 'lucide-react'
+} from './icons'
 import { Catalog, GiftArt, background } from './cat'
 import { type It } from '@/idx'
 import { useMS, nav, open, set, hpt, fmt, val, row, diff, name, tr, type Props, type St } from './data'
@@ -105,7 +105,7 @@ export const NCard = memo(({ it, p, list = false, action }: { it: It; p: Props; 
           <span className="arttags">
             {fresh(it) ? (
               <span className="tag new">
-                <Clock3 size={12} /> {tr('Новое', 'New')}
+                <Clock size={12} /> {tr('Новое', 'New')}
               </span>
             ) : (
               pct !== 0 && (
@@ -454,7 +454,7 @@ export const Mkt = memo(({ p, el }: { p: Props; el: HTMLElement | null }) => {
             </button>
           )}
           <button className="chip" onClick={() => analytics(!an)}>
-            {an ? <LayoutGrid size={17} /> : <ChartNoAxesCombined size={18} />}
+            {an ? <SquaresFour size={17} /> : <ChartLineUp size={18} />}
             {an ? tr('Маркет', 'Market') : tr('Аналитика', 'Analytics')}
           </button>
         </div>
@@ -478,7 +478,7 @@ export const Mkt = memo(({ p, el }: { p: Props; el: HTMLElement | null }) => {
         <>
           <div className="row tools">
             <label className="search">
-              <Search size={20} />
+              <MagnifyingGlass size={20} />
               <input
                 placeholder={tr('Название, модель или номер', 'Name, model or number')}
                 value={search}
@@ -498,16 +498,16 @@ export const Mkt = memo(({ p, el }: { p: Props; el: HTMLElement | null }) => {
               <SlidersHorizontal />
             </button>
             <button aria-label="Только избранное" className={'sq ' + (fav ? 'active' : '')} onClick={() => like(!fav)}>
-              <Heart fill={fav ? 'currentColor' : 'none'} />
+              <Heart weight={fav ? 'fill' : 'regular'} />
             </button>
           </div>
           <div className="row scroll cols">
             <button className={'chip ' + (!col ? 'active' : '')} onClick={() => set({ col: '' })}>
-              <Layers size={17} />
+              <Stack size={17} />
               {tr('Все', 'All')}
             </button>
             <button className="chip radar-chip" onClick={() => open('radar')}>
-              <Radar size={17} />
+              <Broadcast size={17} />
               {tr('Радар цен', 'Price radar')}
             </button>
             {st
@@ -539,7 +539,7 @@ export const Mkt = memo(({ p, el }: { p: Props; el: HTMLElement | null }) => {
                 ))}
             </div>
             <div className="row modes">
-              {[LayoutGrid, List].map((C, i) => (
+              {[SquaresFour, List].map((C, i) => (
                 <button
                   aria-label={i ? 'Список' : 'Сетка'}
                   key={i}

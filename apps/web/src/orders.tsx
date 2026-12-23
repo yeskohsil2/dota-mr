@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
-import { ArrowRightLeft, ShoppingBag, Crosshair, X } from 'lucide-react'
+import { ArrowsLeftRight, Basket, Crosshair, X } from './icons'
 import { minor, unit, split, type Bid, type It, type Rule } from '@/idx'
 import { act, open, api, demo, err, refresh, fmt, name, type Props } from './data'
 import { useHub, saveList, toggleList, acquired } from './hub'
@@ -14,12 +14,12 @@ export const ItemActions = ({ it, mine }: { it: It; mine: boolean }) => {
     <div className="row quick">
       {!mine && l?.status === 'LISTED' && (
         <button className="chip" aria-pressed={cart.includes(l.id)} onClick={() => toggleList('cart', l.id)}>
-          <ShoppingBag size={16} />
+          <Basket size={16} />
           {cart.includes(l.id) ? 'Убрать' : 'В корзину'}
         </button>
       )}
       <button className="chip" aria-pressed={pair.includes(it.id)} onClick={() => toggleList('pair', it.id)}>
-        <ArrowRightLeft size={16} />
+        <ArrowsLeftRight size={16} />
         {pair.includes(it.id) ? 'Убрать из пары' : 'Сравнить'}
       </button>
       <button className="chip" onClick={() => open('sniper', it.id)}>

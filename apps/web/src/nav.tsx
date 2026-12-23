@@ -3,14 +3,8 @@ import { motion, useMotionValue, useSpring } from 'framer-motion'
 import { hpt, nav, open, useMS, tr } from './data'
 import { Avatar } from './ui'
 import type { Snap } from '@/idx'
-const tabs = [
-  <path d="M3.5 9.2 12 2.5l8.5 6.7v10.4c0 1-.7 1.7-1.7 1.7H5.2c-1 0-1.7-.7-1.7-1.7ZM9.1 21V12h5.8v9" />,
-  <path d="M4.5 11v7a3 3 0 0 0 3 3h9a3 3 0 0 0 3-3v-7M2.5 9l2-5q.4-1 2-1h11q1.6 0 2 1l2 5c0 3.8-5.8 4.2-6.3.4-.3 3.8-6.1 3.8-6.4 0-.5 3.8-6.3 3.4-6.3-.4ZM9 17h6" />,
-  <>
-    <rect x="3" y="7.9" width="18" height="4" rx="1.4" />
-    <path d="M4.5 12v7.2c0 1 .8 1.8 1.8 1.8h11.4c1 0 1.8-.8 1.8-1.8V12M12 21V8C12 1 5 1 5 5.1 5 7 7 8 12 8c5 0 7-1 7-2.9C19 1 12 1 12 8" />
-  </>
-]
+import { House, Storefront, Gift, DiamondsFour } from './icons'
+const tabs = [House, Storefront, Gift]
 const routes = [5, 0, 1]
 export const NBar = ({ hide, badges, u }: { hide: boolean; badges: number[]; u: Snap['u'] }) => {
   const page = useMS(s => s.tab),
@@ -65,7 +59,7 @@ export const NBar = ({ hide, badges, u }: { hide: boolean; badges: number[]; u: 
         aria-haspopup="dialog"
         onClick={() => open('more')}
       >
-        <i className="repo other" aria-hidden />
+        <DiamondsFour weight={page === 2 || page === 3 ? 'fill' : 'duotone'} />
         {tr('Другое', 'More')}
         {!!badges[3] && <b aria-hidden>{badges[3]}</b>}
       </button>
@@ -137,7 +131,7 @@ export const NBar = ({ hide, badges, u }: { hide: boolean; badges: number[]; u: 
         >
           {snow && !reduce && <i className="spray" key={idx} aria-hidden />}
         </motion.div>
-        {tabs.map((icon, i) => (
+        {tabs.map((Icon, i) => (
           <button
             key={i}
             role="tab"
@@ -154,20 +148,7 @@ export const NBar = ({ hide, badges, u }: { hide: boolean; badges: number[]; u: 
             }}
           >
             <motion.span animate={{ scale: reduce ? 1 : i === idx ? (drag ? 1.15 : [1, 1.12, 1]) : 1 }}>
-              <svg
-                className="glyph"
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                width="24"
-                height="24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                {icon}
-              </svg>
+              <Icon className="glyph" weight={i === idx ? 'fill' : 'duotone'} />
               {!!badges[routes[i]] && <b aria-hidden>{badges[routes[i]]}</b>}
             </motion.span>
             {tr(['Главная', 'Маркет', 'Инвентарь'][i], ['Home', 'Market', 'Inventory'][i])}

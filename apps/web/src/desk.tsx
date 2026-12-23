@@ -1,17 +1,17 @@
 import { useMemo } from 'react'
 import {
-  Activity,
-  ArrowRightLeft,
-  ChevronRight,
-  Clock3,
+  Pulse,
+  ArrowsLeftRight,
+  CaretRight,
+  ClockCounterClockwise,
   Crosshair,
-  ShoppingBag,
-  Trash2,
-  Scale,
+  Basket,
+  Trash,
+  Scales,
   Tag,
   Plus,
   ArrowUpRight
-} from 'lucide-react'
+} from './icons'
 import { type It, unit } from '@/idx'
 import { useHub, saveList } from './hub'
 import { BSheet, Money, Ton, Chart } from './ui'
@@ -34,14 +34,14 @@ export const Tools = () => {
       {(
         [
           ['sniper', 'Снайпер', Crosshair],
-          ['cart', 'Корзина', ShoppingBag],
-          ['pair', 'Сравнить', ArrowRightLeft],
-          ['seen', 'История', Clock3]
+          ['cart', 'Корзина', Basket],
+          ['pair', 'Сравнить', ArrowsLeftRight],
+          ['seen', 'История', ClockCounterClockwise]
         ] as const
       ).map(([id, title, Icon]) => (
         <button key={id} onClick={() => open(id, '')}>
           <span>
-            <Icon size={22} />
+            <Icon size={28} weight={id === 'pair' ? 'regular' : 'duotone'} />
             {(id === 'cart' ? cart.length : id === 'pair' ? pair.length : 0) > 0 && (
               <b>{id === 'cart' ? cart.length : pair.length}</b>
             )}
@@ -149,9 +149,9 @@ export const Stream = ({ p: { s }, full = false }: { p: Props; full?: boolean })
   return (
     <div>
       <button className="home-link" onClick={() => open('stream')}>
-        <Activity size={20} />
+        <Pulse size={20} />
         <h2>Лента рынка</h2>
-        <ChevronRight />
+        <CaretRight />
       </button>
       {body}
     </div>
@@ -173,7 +173,7 @@ export const Valuation = ({ it, p: { s } }: { it: It; p: Props }) => {
   return (
     <div className="valuation">
       <div className="row">
-        <Scale size={18} />
+        <Scales size={18} />
         Оценка DM {n >= 3 && <b>{fmt(v, 5)} TON</b>}
       </div>
       <small>
@@ -239,7 +239,7 @@ export const Desk = ({ p, sheet }: { p: Props; sheet: string }) => {
                   )
                 }
               >
-                <Trash2 size={16} />
+                <Trash size={16} />
               </button>
             </div>
           )
