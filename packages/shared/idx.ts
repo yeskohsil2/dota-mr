@@ -1,5 +1,5 @@
 import { z } from 'zod'
-export const DOC_REV = '1.2',
+export const DOC_REV = '1.3',
   READ_MS = 15000
 export const WD_ST = 25,
   cur = z.enum(['TON', 'XTR']),
@@ -16,6 +16,10 @@ export const cmd = z
       'cancel',
       'fav',
       'offer',
+      'counter',
+      'accept',
+      'reject',
+      'cart',
       'wd',
       'dep',
       'ntf',
@@ -27,6 +31,12 @@ export const cmd = z
     ]),
     ids: z.array(id).min(1).max(30),
     cur: cur.default('TON'),
+    parts: z
+      .array(z.object({ pr: amt, cur }))
+      .min(1)
+      .max(12)
+      .optional(),
+    binding: z.literal(true).optional(),
     liked: z.boolean().optional(),
     freeWd: z.boolean().optional(),
     amt: amt.optional(),
@@ -37,7 +47,13 @@ export const cmd = z
       .optional()
   })
   .strict()
-  .refine(d => (d.op === 'sell' ? new Set(d.ids).size === d.ids.length : d.ids.length === 1))
+  .refine(d =>
+    d.op === 'cart'
+      ? d.parts?.length === d.ids.length && new Set(d.ids).size === d.ids.length
+      : d.op === 'sell'
+        ? new Set(d.ids).size === d.ids.length
+        : d.ids.length === 1
+  )
 export type Cmd = z.infer<typeof cmd>
 export type Attr = [string, string][]
 export type It = {
@@ -62,8 +78,20 @@ export type Hist = {
   seller: string
 }
 export type Snap = {
+  rules?: Rule[]
+  pulse?: Pulse[]
+  held?: Record<string, string>
   cash?: { id: string; hash?: string }[]
-  u: { id: string; name: string; photo?: string | null; ntf: boolean; at: string }
+  u: {
+    dId?: number
+    pub?: boolean
+    showcase?: string[]
+    id: string
+    name: string
+    photo?: string | null
+    ntf: boolean
+    at: string
+  }
   adm: boolean
   items: It[]
   hist: Hist[]
@@ -80,7 +108,7 @@ export type Snap = {
   support: string
   wd: { free: boolean; id: string; nId: string; status: string; at: string }[]
   ops: { id: string; op: string; body: Cmd; at: string }[]
-  off: { lId: string; uId: string; pr: string }[]
+  off: Bid[]
   dep: { id: string; amt: string; hash?: string; at: string }[]
 }
 export const split = (pr: bigint, bp: number) => {
@@ -93,4 +121,36 @@ export const minor = (s: string, c: string) => {
   return /^\d{1,12}([.,]\d{1,9})?$/.test(s) && (c === 'TON' || !b)
     ? BigInt(a) * BigInt(unit(c)) + BigInt(b.padEnd(9, '0'))
     : 0n
+}
+export const rule = z
+  .object({
+    cId: id,
+    model: z.string().trim().max(100),
+    bg: z.string().trim().max(100),
+    max: z.string().regex(/^$|^[1-9]\d{0,15}$/),
+    pct: z.number().int().min(0).max(99)
+  })
+  .strict()
+export type Rule = z.infer<typeof rule> & { id: string }
+export type Bid = {
+  lId: string
+  uId: string
+  pr: string
+  revId: string
+  counter: boolean
+  until: string
+  bp: number
+  cur: Cmd['cur']
+}
+export type Pulse = { id: string; op: string; nId: string; cId: string; at: string; pr: string | null; cur: string }
+export type Member = {
+  dId: number
+  name: string
+  at: string
+  volume: number
+  trades: number
+  count: number
+  sniper: boolean
+  diamond: boolean
+  gifts: { id: string; img: string }[]
 }

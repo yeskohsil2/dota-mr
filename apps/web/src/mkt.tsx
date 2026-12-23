@@ -1,4 +1,4 @@
-import { Fav } from './fav'
+import { Fav, toggle } from './fav'
 import { stamp } from './quotes'
 import { memo, useMemo, useState, useRef, useEffect, type ReactNode } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -43,6 +43,33 @@ export const NCard = memo(({ it, p, list = false, action }: { it: It; p: Props; 
     }
   }, [l?.pr])
   const detail = () => open('detail', it.id)
+  const tap = useRef(0)
+  useEffect(
+    () => () => {
+      clearTimeout(tap.current)
+      clearTimeout(tm.current)
+    },
+    []
+  )
+  const click = (e: React.MouseEvent) => {
+    if (!e.detail || list) return detail()
+    if (tap.current) {
+      clearTimeout(tap.current)
+      tap.current = 0
+      if (!s.fav.includes(it.id)) void toggle(it.id, false)
+      hpt('light')
+      if (!useMS.getState().still)
+        e.currentTarget
+          .closest('article')
+          ?.querySelector('.heart')
+          ?.animate([{ scale: 1 }, { scale: 1.45 }, { scale: 1 }], { duration: 300 })
+      return
+    }
+    tap.current = window.setTimeout(() => {
+      tap.current = 0
+      if (!useMS.getState().sheet) detail()
+    }, 215)
+  }
   return (
     <article
       className={'card ' + (list ? 'compact' : '')}
@@ -58,9 +85,12 @@ export const NCard = memo(({ it, p, list = false, action }: { it: It; p: Props; 
       }}
       onPointerCancel={() => clearTimeout(tm.current)}
       onPointerUp={() => clearTimeout(tm.current)}
-      onPointerLeave={() => clearTimeout(tm.current)}
+      onPointerLeave={e => {
+        clearTimeout(tm.current)
+        for (const k of ['--tilt-x', '--tilt-y', '--shine']) e.currentTarget.style.removeProperty(k)
+      }}
     >
-      <button className="art" onClick={detail}>
+      <button className="art" onClick={click}>
         <GiftArt it={it}>
           <motion.img
             loading="lazy"

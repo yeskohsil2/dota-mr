@@ -52,6 +52,10 @@ export const detach = (it: WdRef, delivered: boolean) =>
       where: { nId, status: { in: ['LISTED', 'FROZEN', 'RESERVED'] } },
       data: { status: 'CANCELLED', buyer: null, bp: null, until: null }
     })
+    if (ls.count)
+      await t.bid.deleteMany({
+        where: { lId: { in: (await t.listing.findMany({ where: { nId }, select: { id: true } })).map(v => v.id) } }
+      })
     if (ls.count) await recordFloors(t, [item.cId])
     return true
   })

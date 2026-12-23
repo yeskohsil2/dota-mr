@@ -7,7 +7,7 @@ try {
   const errors = []
   p.on('pageerror', e => errors.push(e.message))
   await p.addInitScript(() => {
-    localStorage.dmConsent = '1.2'
+    localStorage.dmConsent = '1.3'
     window.framesSeen = []
     const watch = () => {
       const bar = document.querySelector('#boot progress')

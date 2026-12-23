@@ -13,6 +13,10 @@ export const recordFloors = async (t: Tx, ids: Iterable<string>) => {
       cur = pr === null ? null : x ? 'XTR' : 'TON'
     const prev = await t.floorTick.findFirst({ where: { cId }, orderBy: { id: 'desc' } })
     if ((prev?.pr ?? null) === pr && (prev?.cur ?? null) === cur && (cur !== 'XTR' || prev?.rate === rate)) continue
+    if (prev?.pr && pr && cur) {
+      const lead = await t.listing.findFirst({ where: { cId, status: 'LISTED', cur, pr }, select: { nId: true } })
+      if (lead) await t.pulse.create({ data: { ...lead, cId, cur, pr, op: 'floor' } })
+    }
     await t.floorTick.create({ data: { cId, pr, cur, rate, at: new Date() } })
   }
 }

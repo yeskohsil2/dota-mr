@@ -1,7 +1,9 @@
+import { Portfolio, Tools, Stream } from './desk'
+import { useHub } from './hub'
 import { memo, useMemo } from 'react'
-import { ArrowUpRight, ChevronRight, Plus, Box, Radar as Scope } from 'lucide-react'
+import { Plus, Box, ArrowUpRight, ChevronRight, Radar as Scope } from 'lucide-react'
 import { deals } from './calc'
-import { tr, nav, open, name, fmt, useMS, type Props } from './data'
+import { tr, set, nav, open, name, fmt, useMS, type Props } from './data'
 import { BSheet, Money, Sticker, Ton } from './ui'
 import { Cards, NCard } from './mkt'
 const Radar = ({ p, full = false }: { p: Props; full?: boolean }) => {
@@ -76,33 +78,75 @@ export const Home = memo(({ p }: { p: Props }) => {
     }
     return rows
   }, [s.items])
-  const n = s.items.filter(it => it.ownerId === s.u.id).length
+  const classic = useHub(v => v.theme === 'Classic'),
+    n = s.items.filter(v => v.ownerId === s.u.id).length
+  const ids = useHub(v => v.seen)
+  const recent = ids
+    .slice(0, 10)
+    .map(id => s.items.find(it => it.id === id))
+    .filter(v => !!v)
   return (
     <section className="stack home">
-      <h1>{tr('Главная', 'Home')}</h1>
+      {classic ? (
+        <h1>{tr('Главная', 'Home')}</h1>
+      ) : (
+        <div className="home-head">
+          <div>
+            <small>{tr('Добро пожаловать', 'Welcome')}</small>
+            <h1>{s.u.name}</h1>
+          </div>
+          <button className="chip" onClick={() => open('club', '')}>
+            Dota ID
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      )}
       <div className="vault-card">
         <svg viewBox="0 0 260 190" aria-hidden="true">
           {Array.from({ length: 14 }, (_, i) => (
             <path key={i} d={`M${30 + i * 7} 230 Q${90 + i * 10} 88 ${178 + i * 9} ${72 + i * 5} T340 -20`} />
           ))}
         </svg>
-        <small>{tr('Мой баланс', 'My balance')}</small>
-        <div className="row big">
-          <Money coin amt={s.bal.TON} />
-          <Money coin amt={s.bal.XTR} cur="XTR" />
-        </div>
-        <div className="vault-actions">
-          <button className="btn" onClick={() => open('dep')}>
-            <Plus size={17} />
-            {tr('Пополнить', 'Deposit')}
-          </button>
-          <button className="btn alt" onClick={() => nav(1)}>
-            <Box size={16} />
-            {tr('Инвентарь', 'Inventory')}
-            <span>{n}</span>
-          </button>
-        </div>
+        {classic ? (
+          <>
+            {' '}
+            <small>{tr('Мой баланс', 'My balance')}</small>
+            <div className="row big secret classic-money">
+              <Money coin amt={s.bal.TON} />
+              <Money coin amt={s.bal.XTR} cur="XTR" />
+            </div>
+            <div className="vault-actions">
+              <button className="btn" onClick={() => open('dep')}>
+                <Plus size={17} />
+                {tr('Пополнить', 'Deposit')}
+              </button>
+              <button className="btn alt" onClick={() => nav(1)}>
+                <Box size={16} />
+                {tr('Инвентарь', 'Inventory')}
+                <span>{n}</span>
+              </button>
+            </div>
+          </>
+        ) : (
+          <Portfolio p={p} />
+        )}
       </div>
+      {!classic && (
+        <>
+          <Tools />
+          <div className="home-trade">
+            <button className="chip" onClick={() => nav(0)}>
+              Купить
+            </button>
+            <button className="chip" onClick={() => nav(2)}>
+              Продать
+            </button>
+            <button className="chip" onClick={() => open('bids', '')}>
+              Торг{s.off.length ? ' · ' + s.off.length : ''}
+            </button>
+          </div>
+        </>
+      )}
       <Radar p={p} />
       <div>
         <button className="home-link" onClick={() => nav(0)}>
@@ -122,6 +166,57 @@ export const Home = memo(({ p }: { p: Props }) => {
           </div>
         )}
       </div>
+      {!classic && (
+        <>
+          <div>
+            <h2>Объём торгов за 24 ч</h2>
+            <div className="tape-v2">
+              {p.st
+                .filter(v => v.vol > 0)
+                .sort((a, b) => b.vol - a.vol)
+                .slice(0, 3)
+                .map(v => (
+                  <button
+                    className="line"
+                    key={v.cId}
+                    onClick={() => {
+                      set({ col: v.cId })
+                      nav(0)
+                    }}
+                  >
+                    <img className="avatar" src={v.img} />
+                    <span>
+                      {name(v.cId)}
+                      <small>{v.n ? 'Флор ' + fmt(v.fl) + ' TON' : 'Нет лотов'}</small>
+                    </span>
+                    <span className="money">
+                      <Ton />
+                      {fmt(v.vol)}
+                    </span>
+                  </button>
+                ))}
+              {!p.st.some(v => v.vol > 0) && <small>За сутки ещё нет сделок</small>}
+            </div>
+          </div>
+          <Stream p={p} />
+          {!!recent.length && (
+            <div>
+              <button className="home-link" onClick={() => open('seen')}>
+                <h2>Вы смотрели</h2>
+                <ChevronRight />
+              </button>
+              <div className="seen-strip scroll">
+                {recent.map(v => (
+                  <button key={v.id} onClick={() => open('detail', v.id)}>
+                    <img src={v.img} alt={v.id} />
+                    <small>#{v.id.split('-')[1]}</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
+      )}
     </section>
   )
 })

@@ -12,6 +12,7 @@ import palette from './palette.json'
 type Trait = [string, number, string?]
 type Gift = { id: string; name: string; models: Trait[]; bg: Trait[]; symbols: Trait[] }
 const colors: Record<string, string[]> = palette.bg
+export const tint = (v: string) => colors[v]?.[0]
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9а-яё]/g, '')
 const pos = (i: number, n: number) => (n === 1 ? '0%' : (100 * i) / (n - 1) + '%')
 const sprite = (file: string, i: number, n: number, w: number) => ({

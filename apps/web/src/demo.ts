@@ -90,28 +90,43 @@ export const read = (): Snap => {
       ls: { id, ownerId, status: 'LISTED', at, cur: 'TON', pr: String((15 + ((i * 31) % 903)) * 1e8) }
     })
   })
+  s.u.dId = 1
+  s.off = s.off.filter(v => Date.parse(v.until) > Date.now())
+  s.held = Object.fromEntries(
+    ['TON', 'XTR'].map(c => [c, String(s.off.reduce((a, b) => (!b.counter && b.cur === c ? a + BigInt(b.pr) : a), 0n))])
+  )
   return s
 }
 export const write = (body: Cmd) => {
   const s = read(),
-    { op, ids, cur, amt = '0', key } = body,
+    { op, ids, key } = body,
     at = dt(0),
     uId = s.u.id
-  for (const id of ids) {
+  if (op === 'reject') s.off = s.off.filter(v => v.revId !== ids[0])
+  for (const [i, id] of ids.entries()) {
+    const { cur, pr: amt } = op === 'cart' ? body.parts![i] : { cur: body.cur, pr: body.amt ?? '0' }
+    const buying = op === 'buy' || op === 'cart'
+    if (buying || op === 'offer' || op === 'cancel' || op === 'reprice') s.off = s.off.filter(v => v.lId !== id)
+    if (buying || op === 'offer') {
+      const held = s.off.reduce((a, v) => (!v.counter && v.cur === cur ? a + BigInt(v.pr) : a), 0n)
+      if (held + BigInt(amt) > BigInt(s.bal[cur])) throw Error('Недостаточно свободных средств')
+    }
     const it = s.items.find(v => v.id === id)
     if (op === 'ntf') s.u.ntf = id === 'on'
+    if (buying && (!it?.ls || it.ls.pr !== amt || it.ls.cur !== cur || it.ownerId === uId || s.bp !== body.bp))
+      throw Error('Обновите условия')
     if (!it) continue
     if (op === 'fav')
       s.fav = (body.liked ?? !s.fav.includes(id)) ? [...new Set([...s.fav, id])] : s.fav.filter(v => v !== id)
     if (op === 'reprice' && it.ls) it.ls.pr = amt
-    if (op === 'offer') s.off.push({ lId: id, uId, pr: amt })
-    if (op === 'buy') {
+    if (op === 'offer') s.off.push({ lId: id, uId, pr: amt, cur, bp: s.bp, revId: key, counter: false, until: dt(-15) })
+    if (buying) {
       if (BigInt(s.bal[cur]) < BigInt(amt)) throw Error('Недостаточно средств')
       s.bal[cur] = String(BigInt(s.bal[cur]) - BigInt(amt))
-      s.hist.unshift({ nId: id, id: key, cId: it.cId, buyer: uId, seller: it.ownerId, pr: amt, cur, at })
+      s.hist.unshift({ nId: id, id: key + i, cId: it.cId, buyer: uId, seller: it.ownerId, pr: amt, cur, at })
       it.ownerId = uId
     }
-    if (op === 'cancel' || op === 'buy') {
+    if (op === 'cancel' || buying) {
       it.ls = undefined
       it.status = 'HELD'
     }

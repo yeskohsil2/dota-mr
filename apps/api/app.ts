@@ -1,3 +1,5 @@
+import { held } from './trade'
+import { member } from './member'
 import { quotes } from './floor'
 import { gzip } from 'node:zlib'
 import { promisify } from 'node:util'
@@ -11,14 +13,14 @@ import files from '@fastify/static'
 import { resolve } from 'node:path'
 import { z } from 'zod'
 import { consent } from './legal'
-import { cmd, DOC_REV } from '@/idx'
+import { cmd, rule, DOC_REV } from '@/idx'
 import { cfg } from './cfg'
-import { db, rd, bal, run } from './db'
+import { db, rd, bal, run, lock } from './db'
 import { act } from './mkt'
 import { vInit } from './auth'
 import { nonce, verify, tonBal } from './ton'
 import { checkChat, closeChat } from './chat'
-import { bot, invoice, notify, promptChat } from '../bot/idx'
+import { bot, invoice, promptChat } from '../bot/idx'
 import type { Update } from 'grammy/types'
 export const app = Fastify({ bodyLimit: 65536, requestTimeout: 15000, trustProxy: cfg.TRUST_PROXY ?? false })
 const zip = promisify(gzip)
@@ -92,7 +94,8 @@ const session = (sub: string, accepted: boolean, start = Date.now()) => ({
 })
 app.post('/api/auth', { bodyLimit: 24576, config: { rateLimit: { max: 30, timeWindow: 60000 } } }, async req => {
   const u = vInit(z.string().parse(req.body), cfg.BOT_TOKEN)
-  await db.user.upsert({ where: { id: u.id }, create: u, update: u })
+  if (!(await db.user.updateMany({ where: { id: u.id }, data: u })).count)
+    await db.user.upsert({ where: { id: u.id }, create: u, update: u })
   return session(u.id, !!(await db.consent.findUnique({ where: { uId_rev: { uId: u.id, rev: DOC_REV } } })))
 })
 app.post('/api/accept', async req => {
@@ -182,15 +185,42 @@ await app.register(
     api.get('/quotes', async req =>
       quotes(z.object({ since: z.coerce.number().int().nonnegative().default(0) }).parse(req.query).since)
     )
+    api.get('/member/:id', async req =>
+      member(
+        (req.user as { sub: string }).sub,
+        z.object({ id: z.coerce.number().int().positive().max(2147483647) }).parse(req.params).id
+      )
+    )
+    api.post('/showcase', async req => {
+      const id = (req.user as { sub: string }).sub
+      const data = z
+        .object({ pub: z.boolean(), showcase: z.array(z.string().max(120)).max(6) })
+        .strict()
+        .parse(req.body)
+      if (
+        (await db.nft.count({ where: { ownerId: id, id: { in: data.showcase }, status: { in: ['HELD', 'LISTED'] } } })) !==
+        data.showcase.length
+      )
+        return Promise.reject(Object.assign(Error('Обновите витрину'), { statusCode: 409 }))
+      await db.user.update({ where: { id }, data })
+      return true
+    })
+    api.post('/rules', async req => {
+      const uId = (req.user as { sub: string }).sub
+      const v = z.union([rule, z.object({ remove: z.string().uuid() }).strict()]).parse(req.body)
+      return db.$transaction(async t => {
+        await lock(t, uId)
+        if ('remove' in v) return t.rule.deleteMany({ where: { id: v.remove, uId } })
+        if ((await t.rule.count({ where: { uId } })) >= 20)
+          throw Object.assign(Error('Лимит 20 фильтров'), { statusCode: 409 })
+        return t.rule.create({ data: { ...v, uId } })
+      })
+    })
     api.post('/act', async req => {
       const uId = (req.user as { sub: string }).sub,
         d = cmd.parse(req.body)
       const id = await act(uId, d)
-      if (d.op === 'buy') recent = undefined
-      if (d.op === 'buy' && (await rd.set('notify:' + id, '1', 'EX', 86400, 'NX'))) {
-        const trade = await db.priceHistory.findUnique({ where: { id: d.ids[0] } })
-        if (trade) void run(notify(trade.seller, 'Продан подарок ' + trade.nId))
-      }
+      if (['cart', 'accept', 'buy'].includes(d.op)) recent = undefined
       return {
         id,
         url: (d.op === 'wd' && !d.freeWd) || (d.op === 'dep' && d.cur === 'XTR') ? await invoice(id, uId) : undefined
@@ -209,25 +239,30 @@ await app.register(
     api.get('/snap', async (req, res) => {
       const uId = (req.user as { sub: string }).sub,
         adm = uId === cfg.ADM
-      const [u, w, s, items, ls, hist, fav, wd, ops, off, dep, ton, stars, cash] = await Promise.all([
-        db.user.findUniqueOrThrow({ where: { id: uId } }),
-        db.wallet.findUnique({ where: { uId } }),
-        db.setting.findUnique({ where: { id: 'main' } }),
-        db.nft.findMany({
-          where: { OR: [{ ownerId: uId, status: { in: ['HELD', 'PENDING', 'LISTED'] } }, { status: 'LISTED' }] },
-          omit: { msg: true }
-        }),
-        db.listing.findMany({ where: { status: { in: ['LISTED', 'RESERVED', 'FROZEN'] } }, orderBy: { at: 'desc' } }),
-        trades(),
-        db.favorite.findMany({ where: { uId } }),
-        db.withdrawal.findMany({ where: { uId }, omit: { charge: true }, orderBy: { at: 'desc' } }),
-        db.order.findMany({ where: { uId }, orderBy: { at: 'desc' }, take: 500 }),
-        db.offer.findMany({ take: 500 }),
-        db.deposit.findMany({ where: { uId }, orderBy: { at: 'desc' } }),
-        bal(db, uId, 'TON'),
-        bal(db, uId, 'XTR'),
-        db.cash.findMany({ where: { uId } })
-      ])
+      const [u, w, s, items, ls, hist, fav, wd, ops, off, dep, ton, stars, cash, rules, pulse, holdTon, holdXtr] =
+        await Promise.all([
+          db.user.findUniqueOrThrow({ where: { id: uId } }),
+          db.wallet.findUnique({ where: { uId } }),
+          db.setting.findUnique({ where: { id: 'main' } }),
+          db.nft.findMany({
+            where: { OR: [{ ownerId: uId, status: { in: ['HELD', 'PENDING', 'LISTED'] } }, { status: 'LISTED' }] },
+            omit: { msg: true }
+          }),
+          db.listing.findMany({ where: { status: { in: ['LISTED', 'RESERVED', 'FROZEN'] } }, orderBy: { at: 'desc' } }),
+          trades(),
+          db.favorite.findMany({ where: { uId } }),
+          db.withdrawal.findMany({ where: { uId }, omit: { charge: true }, orderBy: { at: 'desc' } }),
+          db.order.findMany({ where: { uId }, orderBy: { at: 'desc' }, take: 500 }),
+          db.bid.findMany({ where: { OR: [{ uId }, { seller: uId }], until: { gt: new Date() } }, omit: { seller: true } }),
+          db.deposit.findMany({ where: { uId }, orderBy: { at: 'desc' } }),
+          bal(db, uId, 'TON'),
+          bal(db, uId, 'XTR'),
+          db.cash.findMany({ where: { uId } }),
+          db.rule.findMany({ where: { uId }, omit: { uId: true } }),
+          db.pulse.findMany({ orderBy: { at: 'desc' }, take: 40 }),
+          held(db, uId, 'TON'),
+          held(db, uId, 'XTR')
+        ])
       const alias = aliases(uId, adm, cfg.JWT_KEY)
       const index = new Map(
         ls.map(l => [l.nId, { ...l, ownerId: alias(l.ownerId), buyer: l.buyer === uId ? uId : undefined }])
@@ -238,6 +273,9 @@ await app.register(
         items: items.map(it => ({ ...it, ownerId: alias(it.ownerId), ls: index.get(it.id) })),
         hist: hist.map(v => ({ ...v, buyer: alias(v.buyer), seller: alias(v.seller) })),
         cash,
+        rules,
+        pulse,
+        held: { TON: holdTon, XTR: holdXtr },
         fav: fav.map(v => v.nId),
         wd,
         ops,

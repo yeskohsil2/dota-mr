@@ -54,6 +54,11 @@ export default defineConfig({
   build: {
     copyPublicDir: !lean,
     rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('/node_modules/@tonconnect/')) return 'wallet'
+        }
+      },
       onwarn(w, cb) {
         if (w.code !== 'MODULE_LEVEL_DIRECTIVE' || !w.message.includes('use client')) cb(w)
       }

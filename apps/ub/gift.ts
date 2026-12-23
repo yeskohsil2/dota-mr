@@ -16,7 +16,7 @@ export const receive = async ({ gift: g, msgId: msg, fromId, refunded }: Api.Sav
     return a && 'rarityPermille' in a ? [a.name, a.rarityPermille / 10 + '%'] : ['', '']
   })
   const img = 'https://nft.fragment.com/gift/' + id.toLowerCase() + '.medium.jpg'
-  const data = { id, cId, ownerId, msg, attr, status: 'HELD', wdUntil: null, img }
+  const data = { id, cId, ownerId, msg, attr, at: new Date(), status: 'HELD', wdUntil: null, img }
   await db.collection.upsert({ where: { id: cId }, create: { id: cId, name: g.title }, update: {} })
   const r = it
     ? await db.nft.updateMany({ where: { id, status: 'WITHDRAWN', msg: it.msg }, data })

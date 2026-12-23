@@ -1,3 +1,8 @@
+import { Island, Studio } from './studio'
+import { Club } from './club'
+import { Desk, Stream, Tools } from './desk'
+import { Cart, Sniper, Reply } from './orders'
+import { arm } from './hub'
 import { useQuotes, stamp } from './quotes'
 import { Snow } from './snow'
 import { Gate, Law } from './legal'
@@ -20,6 +25,7 @@ import { Detail } from './detail'
 import { Adm } from './adm'
 import '@fontsource-variable/inter'
 import './app.css'
+import './v2.css'
 const Logo = memo(() => {
   const snow = useMS(s => s.snow)
   return (
@@ -167,13 +173,22 @@ const App = () => {
       className="app"
       onPointerDown={e => {
         if (!e.isPrimary || e.button !== 0) return
+        arm()
         const el = e.target as Element
         if (!el.closest('.swipe') && el.closest('button:enabled,.nav,a.btn,.speeds label')) hpt()
       }}
       onPointerMove={e => {
         if (!reduce && !document.body.classList.contains('rolling')) {
           const v = (e.target as Element).closest<HTMLElement>('.card,.l3')
-          v?.style.setProperty('--shine', ((e.clientX - v.getBoundingClientRect().left) / v.clientWidth - 0.5) * 24 + 'px')
+          if (v) {
+            const r = v.getBoundingClientRect(),
+              x = (e.clientX - r.left) / r.width - 0.5
+            v.style.setProperty('--shine', x * 24 + 'px')
+            if (v.classList.contains('card')) {
+              v.style.setProperty('--tilt-x', (0.5 - (e.clientY - r.top) / r.height) * 9 + 'deg')
+              v.style.setProperty('--tilt-y', x * 10 + 'deg')
+            }
+          }
         }
       }}
     >
@@ -188,12 +203,15 @@ const App = () => {
           <Logo />
           <span className="brand">DOTA MARKET</span>
           <button className="balance" onClick={() => open('dep')} aria-label="Пополнить">
-            <Money coin amt={s.bal.TON} />
+            <span className="secret row">
+              <Money coin amt={s.bal.TON} />
+            </span>
             <Plus size={15} />
           </button>
           <WalletBtn p={p} />
         </div>
       </header>
+      <Island p={p} />
       <main
         ref={ref}
         onTouchStart={e => {
@@ -268,6 +286,37 @@ const App = () => {
         ]}
       />
       <AnimatePresence mode="wait">
+        {sheet === 'club' && <Club key={sheet} p={p} id={id} />}
+        {sheet === 'studio' && <Studio key={sheet} />}
+        {sheet === 'bids' && (
+          <BSheet key={sheet} title="Торг">
+            {s.off.map(v => {
+              const it = s.items.find(it => it.ls?.id === v.lId)
+              return (
+                it && (
+                  <button className="line" key={v.revId} onClick={() => open('detail', it.id)}>
+                    <img className="avatar" src={it.img} />
+                    <span>
+                      {it.id}
+                      <br />
+                      <small>{v.counter ? 'Встречная цена' : v.uId === s.u.id ? 'Ваша ставка' : 'Входящая ставка'}</small>
+                    </span>
+                    <Money cur={v.cur} amt={v.pr} />
+                  </button>
+                )
+              )
+            })}
+            {!s.off.length && <p>Ставок пока нет. В карточке лота нажмите «Предложить цену». Ставка действует 15 минут.</p>}
+            <button className="btn" onClick={() => nav(0)}>
+              В маркет
+            </button>
+          </BSheet>
+        )}
+        {sheet === 'cart' && <Cart key={sheet} p={p} />}
+        {sheet === 'stream' && <Stream key={sheet} p={p} full />}
+        {sheet === 'sniper' && <Sniper key={sheet} p={p} id={id} />}
+        {['pair', 'seen'].includes(sheet) && <Desk key={sheet} p={p} sheet={sheet} />}
+        {['counter', 'accept'].includes(sheet) && <Reply key={sheet} p={p} sheet={sheet} id={id} />}
         {sheet === 'radar' && <RadarSheet key={sheet} p={p} />}
         {it && ['detail', 'buy', 'offer', 'wd', 'peek', 'reprice'].includes(sheet) && (
           <Detail sheet={sheet} key={sheet} it={it} p={p} />
@@ -282,6 +331,15 @@ const App = () => {
         {(sheet === 'terms' || sheet === 'privacy') && <Law key={sheet} privacy={sheet === 'privacy'} />}
         {sheet === 'more' && (
           <BSheet key={sheet} title={tr('Другое', 'More')}>
+            <Tools />
+            <button className="line" onClick={() => open('stream')}>
+              Лента рынка
+              <ChevronRight />
+            </button>
+            <button className="line" onClick={() => open('club', '')}>
+              Dota ID
+              <ChevronRight />
+            </button>
             <div className="actions">
               <button className="line" onClick={() => nav(2)}>
                 <span className="row">

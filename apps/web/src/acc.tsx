@@ -1,3 +1,5 @@
+import { EyeBtn } from './studio'
+import { clubId } from './club'
 import { Prefs } from './prefs'
 import { memo, useMemo, useState, useEffect, useRef } from 'react'
 import { useView } from './live'
@@ -66,7 +68,7 @@ export const Funds = ({ p, sheet }: { p: Props; sheet: string }) => {
     return (
       <BSheet title="TON Connect">
         <p className="break-all">{s.address ?? w?.account.address}</p>
-        <h2 className="row">
+        <h2 className="row secret">
           <Sticker id="ton" />
           {data?.amount} TON
         </h2>
@@ -147,25 +149,43 @@ export const Acc = ({ p }: { p: Props }) => {
   const [ui] = useTonConnectUI()
   return (
     <section className="stack">
-      <h1>{tr('Профиль', 'Profile')}</h1>
+      <div className="row between">
+        <h1>{tr('Профиль', 'Profile')}</h1>
+        <EyeBtn />
+      </div>
       <div className="row">
-        <span className="thumb">
+        <span className="thumb ring">
           <Avatar u={u} />
         </span>
         <div>
           <h2>{u.name}</h2>
-          <small>с {new Date(u.at).toLocaleDateString('ru')}</small>
+          <small>
+            {clubId(u.dId ?? 1)} · с {new Date(u.at).toLocaleDateString('ru')}
+          </small>
         </div>
       </div>
+      <button className="line" onClick={() => open('club', '')}>
+        Dota ID и достижения
+        <ChevronRight />
+      </button>
       <Glass cls="stack">
         <div className="row between">
           <h2>Баланс</h2>
           <WalletBtn p={p} />
         </div>
-        <div className="row big">
+        <div className="row big secret">
           <Money coin amt={s.bal.TON} />
           <Money coin amt={s.bal.XTR} cur="XTR" />
         </div>
+        {(['TON', 'XTR'] as const).map(
+          c =>
+            BigInt(s.held?.[c] ?? 0) > 0n && (
+              <div key={c} className="line secret">
+                В резерве
+                <Money cur={c} amt={s.held![c]} />
+              </div>
+            )
+        )}
         <div className="row">
           <button className="btn" onClick={() => open('dep')}>
             Пополнить
@@ -188,7 +208,7 @@ export const Acc = ({ p }: { p: Props }) => {
           </button>
         )}
       </Glass>
-      <div className="profile-stats">
+      <div className="profile-stats secret">
         <div>
           <small>{tr('Сделки', 'Trades')}</small>
           <b>{hist.length}</b>
@@ -212,6 +232,10 @@ export const Acc = ({ p }: { p: Props }) => {
           <Copy size={18} />
         </button>
       )}
+      <button className="line" onClick={() => open('studio')}>
+        Оформление и эффекты
+        <ChevronRight />
+      </button>
       <Prefs ntf={u.ntf} />
       {s.adm && (
         <button className="line" onClick={() => open('adm')}>
@@ -233,7 +257,7 @@ export const Acc = ({ p }: { p: Props }) => {
         Политика конфиденциальности
         <ChevronRight />
       </button>
-      <small>Dota Market 1.0 · {demo ? 'Демо' : 'Telegram'}</small>
+      <small>Dota Market 2.0 · {demo ? 'Демо' : 'Telegram'}</small>
     </section>
   )
 }
@@ -370,11 +394,11 @@ export const Inventory = memo(({ p, sell = false }: { p: Props; sell?: boolean }
         <>
           <Glass cls="stack">
             <small>Оценка портфеля</small>
-            <div className="row between big">
+            <div className="row between big secret">
               <Money amt={Math.round(total * 1e9)} />
               <Chart mini line={history} times={history.map((_, i) => Date.now() - (23 - i) * 3600000)} />
             </div>
-            <small>
+            <small className="secret">
               P&amp;L за 24 ч · {fmt(total - history[0])} TON　 Всего · {fmt(total - cost)} TON
             </small>
           </Glass>
@@ -548,11 +572,17 @@ export const Activity = memo(({ p }: { p: Props }) => {
     dep: 'Пополнение',
     cash: 'Вывод TON',
     cancel: 'Снятие',
+    cart: 'Корзина',
+    counter: 'Встречная цена',
+    reject: 'Торг закрыт',
     offer: 'Предложение',
     reprice: 'Новая цена'
   }
   const rows = [
     ...s.ops.filter(v => v.op in labels),
+    ...s.hist
+      .filter(v => v.buyer === s.u.id && !s.ops.some(o => o.op === 'buy' && o.body.ids[0] === v.id))
+      .map(v => ({ id: 'b-' + v.id, op: 'buy', at: v.at, body: { ids: [v.nId], amt: v.pr, cur: v.cur } })),
     ...s.hist
       .filter(v => v.seller === s.u.id)
       .map(v => ({ id: v.id, op: 'sold', at: v.at, body: { ids: [v.nId], amt: v.pr, cur: v.cur } }))
@@ -563,6 +593,21 @@ export const Activity = memo(({ p }: { p: Props }) => {
   return (
     <section className="stack">
       <h1>{tr('Активность', 'Activity')}</h1>
+      <button className="line" onClick={() => open('stream')}>
+        Лента рынка
+        <ChevronRight />
+      </button>
+      {s.off.map(b => {
+        const it = s.items.find(v => v.ls?.id === b.lId)
+        return (
+          it && (
+            <button key={b.revId} className="line" onClick={() => open('detail', it.id)}>
+              {b.counter ? 'Встречная цена' : 'Торг'} · {it.id}
+              <Money amt={b.pr} cur={b.cur} />
+            </button>
+          )
+        )
+      })}
       <div className="row scroll">
         {['', ...Object.keys(labels)].map(a => (
           <button key={a} className={'chip ' + (k === a ? 'active' : '')} onClick={() => pick(a)}>

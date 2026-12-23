@@ -1,3 +1,4 @@
+import { useHub } from './hub'
 import { target, type Fps } from './fps'
 export { val, stats, diff, row, type Props, type St } from './calc'
 import tg from '@twa-dev/sdk'
@@ -51,7 +52,9 @@ export const hpt = (v: 'light' | 'select' | 'success' | 'error' = 'select') => {
   const now = performance.now()
   if (now - lastTap < 45) return
   lastTap = now
-  if (v === 'select') h.selectionChanged()
+  const strength = useHub.getState().strength
+  if (strength === 'light' || strength === 'soft') h.impactOccurred(strength)
+  else if (v === 'select') h.selectionChanged()
   else h.impactOccurred(v)
 }
 export const nav = (tab: number) => {

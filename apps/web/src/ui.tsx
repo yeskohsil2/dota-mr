@@ -68,9 +68,9 @@ export const Money = ({
       ) : (
         <Star size={16} fill="var(--stars)" color="var(--stars)" />
       )}
-      <span className="amount" key={String(amt)}>
-        {a}
-        {b && <em>.{b}</em>}
+      <span className="amount" key={coin ? cur : String(amt)}>
+        {coin ? [...a].map((n, i) => <span key={a.length - i + n}>{n}</span>) : a}
+        {b && <em>.{coin ? [...b].map((n, i) => <span key={i + n}>{n}</span>) : b}</em>}
       </span>
     </span>
   )

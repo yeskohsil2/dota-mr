@@ -3,7 +3,7 @@ import { Heart } from 'lucide-react'
 import { api, demo, err, q, refresh } from './data'
 import type { Snap, Cmd } from '@/idx'
 const usePending = create(() => new Map<string, boolean>())
-const toggle = async (id: string, initial: boolean) => {
+export const toggle = async (id: string, initial: boolean) => {
   const prev = usePending.getState()
   usePending.setState(new Map(prev).set(id, !(prev.get(id) ?? initial)), true)
   if (prev.has(id)) return

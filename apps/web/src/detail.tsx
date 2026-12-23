@@ -1,8 +1,11 @@
+import { Bids, ItemActions } from './orders'
+import { Valuation } from './desk'
+import { acquired, useHub } from './hub'
 import { useQuery } from '@tanstack/react-query'
 import { Fav } from './fav'
 import { ChatGate } from './chat'
-import { GiftArt } from './cat'
-import { useState } from 'react'
+import { GiftArt, tint } from './cat'
+import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { ChevronRight, Star, Check } from 'lucide-react'
 import { WD_ST, minor, split, unit, type It } from '@/idx'
@@ -10,6 +13,16 @@ import { stamp, source } from './quotes'
 import { api, tr, open, set, act, demo, name, diff, fmt, val, type Props, nav } from './data'
 import { useWdUntil, BSheet, Sticker, Money, Chart, Swipe } from './ui'
 export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) => {
+  const aura = useHub(v => v.aura),
+    color = tint(it.attr[1]?.[0])
+  useEffect(() => {
+    if (!color || !aura) return
+    const el = document.documentElement
+    el.style.setProperty('--gift-color', color)
+    return () => {
+      el.style.removeProperty('--gift-color')
+    }
+  }, [color, aura])
   const { s } = p,
     l = it.ls,
     cur = l?.cur ?? 'TON',
@@ -44,7 +57,11 @@ export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) =>
   const visible = points.filter(v => v.at >= (last?.at ?? 0) - [1, 7, 30, Infinity][range] * 86400000)
   const pr = BigInt(amt),
     bp = l?.bp ?? s.bp,
-    bal = BigInt(s.bal[cur]),
+    bal =
+      BigInt(s.bal[cur]) -
+      BigInt(s.held?.[cur] ?? 0) +
+      off.reduce((a, v) => (v.uId === s.u.id && !v.counter && Date.parse(v.until) > Date.now() ? a + BigInt(v.pr) : a), 0n) +
+      (l?.buyer === s.u.id && l.status === 'RESERVED' ? pr : 0n),
     { fee } = split(pr, bp)
   const buy = async () => {
     if (!l) return
@@ -52,6 +69,7 @@ export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) =>
     if (!(await act('reserve', [l.id], pm))) return
     if (await act('buy', [l.id], pm, demo ? 'Тестовая покупка выполнена' : 'Покупка выполнена')) {
       open()
+      acquired(it)
       document.body.classList.add('success')
       setTimeout(() => document.body.classList.remove('success'), 600)
     }
@@ -70,7 +88,7 @@ export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) =>
         </div>
         <div className="summary">
           {['Цена', 'Комиссия продавца ' + bp / 100 + '%', 'Баланс до', 'Баланс после'].map((a, i) => (
-            <div className="line" key={a}>
+            <div className={'line ' + (i > 1 ? 'secret' : '')} key={a}>
               {a}
               <Money amt={[pr, fee, bal, bal - pr][i]} cur={cur} />
             </div>
@@ -84,7 +102,7 @@ export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) =>
             Пополнить баланс
           </button>
         ) : (
-          <Swipe label="Свайп для покупки" cb={buy} />
+          <Swipe key={[l.id, amt, cur, bp].join('-')} label="Свайп для покупки" cb={buy} />
         )}
       </BSheet>
     )
@@ -112,6 +130,10 @@ export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) =>
   if (sheet === 'offer' && l)
     return (
       <BSheet title="Предложить цену">
+        <p>
+          Сумма резервируется на 15 минут. Если продавец примет ставку, покупка пройдёт автоматически. Встречная цена
+          освобождает резерв.
+        </p>
         <input
           className="big"
           placeholder={'0 ' + cur}
@@ -123,7 +145,8 @@ export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) =>
           className="btn"
           disabled={minor(bid, cur) <= 0n || minor(bid, cur) >= pr}
           onClick={async () => {
-            if (await act('offer', [l.id], { cur, amt: String(minor(bid, cur)) }, 'Предложение отправлено')) open('detail')
+            if (await act('offer', [l.id], { binding: true, cur, amt: String(minor(bid, cur)) }, 'Предложение отправлено'))
+              open('detail')
           }}
         >
           Предложить {cur}
@@ -241,6 +264,12 @@ export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) =>
           </small>
         </div>
       )}
+      {sheet === 'detail' && (
+        <>
+          <ItemActions mine={mine} it={it} />
+          <Valuation it={it} p={p} />
+        </>
+      )}
       <div className="attrs">
         {it.attr.slice(0, 3).map(([a, b], i) => {
           const prices = s.items
@@ -319,12 +348,7 @@ export const Detail = ({ it, p, sheet }: { it: It; p: Props; sheet: string }) =>
           </div>
           {!tab ? (
             off.length ? (
-              off.map(v => (
-                <div className="line" key={v.uId}>
-                  {v.uId}
-                  <Money amt={v.pr} cur={cur} />
-                </div>
-              ))
+              <Bids it={it} p={p} bids={off} />
             ) : (
               <div className="quiet">
                 <Sticker id="offers" small />

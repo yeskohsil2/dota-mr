@@ -258,6 +258,100 @@ describe.skipIf(!process.env.TEST_DB)('PostgreSQL', async () => {
     await db.$disconnect()
   })
   const d = (op: Cmd['op'], id: string): Cmd => ({ op, key: randomUUID(), ids: [id], amt: '1000', cur: 'TON', bp: 500 })
+  it('Старая форма не резервирует деньги, истёкшая ставка не проходит, принятие однократно', async () => {
+    const id = randomUUID(),
+      ownerId = randomUUID(),
+      uId = randomUUID(),
+      cId = randomUUID()
+    await db.$transaction(t => post(t, randomUUID(), 'TON', '$ton', uId, 1000n))
+    await db.nft.create({ data: { id, ownerId, cId, img: 'a', attr: [] } })
+    await act(ownerId, d('sell', id))
+    const l = await db.listing.findFirstOrThrow({ where: { cId } })
+    const bid = { ...d('offer', l.id), amt: '800' }
+    await expect(act(uId, bid)).rejects.toThrow()
+    await act(uId, { ...bid, binding: true })
+    await db.bid.update({ where: { revId: bid.key }, data: { until: new Date(0) } })
+    await expect(act(ownerId, { ...d('accept', bid.key), amt: '800' })).rejects.toThrow()
+    const key = randomUUID()
+    await act(uId, { ...bid, binding: true, key })
+    const accept = { ...d('accept', key), amt: '800' }
+    await Promise.all([act(ownerId, accept), act(ownerId, accept)])
+    expect(await bal(db, uId, 'TON')).toBe(200n)
+    expect(await bal(db, ownerId, 'TON')).toBe(760n)
+  })
+  it('Приватная витрина открывается только владельцу, проданный NFT исчезает', async () => {
+    const { member } = await import('../apps/api/member')
+    const id = randomUUID(),
+      ownerId = randomUUID(),
+      buyer = randomUUID()
+    const u = await db.user.create({ data: { id: ownerId, name: 'Test', showcase: [id] } })
+    await db.nft.create({ data: { id, ownerId, cId: randomUUID(), img: 'a', attr: [] } })
+    await expect(member(buyer, u.dId)).rejects.toThrow()
+    expect((await member(ownerId, u.dId)).gifts).toHaveLength(1)
+    await db.user.update({ where: { id: ownerId }, data: { pub: true } })
+    expect((await member(buyer, u.dId)).gifts).toEqual([{ id, img: 'a' }])
+    await db.nft.update({ where: { id }, data: { ownerId: buyer } })
+    expect((await member(buyer, u.dId)).gifts).toHaveLength(0)
+  })
+  it('Корзина покупает все лоты или ни одного, повтор безопасен', async () => {
+    const user = randomUUID(),
+      owner = randomUUID(),
+      cId = randomUUID()
+    await db.$transaction(t => post(t, randomUUID(), 'TON', '$ton', user, 2000n))
+    const ids = [randomUUID(), randomUUID()]
+    await db.nft.createMany({ data: ids.map(id => ({ id, cId, ownerId: owner, img: 'a', attr: [] })) })
+    await act(owner, { ...d('sell', ids[0]), ids })
+    const ls = await db.listing.findMany({ where: { cId } })
+    const cmd: Cmd = { ...d('cart', ls[0].id), ids: ls.map(l => l.id), parts: ls.map(() => ({ cur: 'TON', pr: '1000' })) }
+    await expect(act(user, { ...cmd, parts: [cmd.parts![0], { cur: 'TON', pr: '900' }] })).rejects.toThrow()
+    expect(await bal(db, user, 'TON')).toBe(2000n)
+    await Promise.all([act(user, cmd), act(user, cmd)])
+    expect(await bal(db, user, 'TON')).toBe(0n)
+    expect(await bal(db, owner, 'TON')).toBe(1900n)
+    expect(await db.nft.count({ where: { ownerId: user } })).toBe(2)
+    expect((await db.ledgerEntry.aggregate({ where: { oId: cmd.key }, _sum: { amt: true } }))._sum.amt).toBe(0n)
+  })
+  it('Резерв ставки, встречная цена, отказ, уведомление и защита от подмены', async () => {
+    const user = randomUUID(),
+      owner = randomUUID(),
+      id = randomUUID(),
+      cId = randomUUID()
+    await db.rule.create({ data: { uId: user, cId, max: '1000', pct: 0, model: 'Sun', bg: 'Black' } })
+    await db.$transaction(t => post(t, randomUUID(), 'TON', '$ton', user, 1000n))
+    await db.nft.create({
+      data: {
+        id,
+        ownerId: owner,
+        cId,
+        img: 'a',
+        attr: [
+          ['Sun', '1%'],
+          ['Black', '2%']
+        ]
+      }
+    })
+    await act(owner, d('sell', id))
+    expect(await db.notice.count({ where: { uId: user, nId: id } })).toBe(1)
+    const l = await db.listing.findFirstOrThrow({ where: { cId } })
+    const bid = { ...d('offer', l.id), binding: true as const, amt: '700' }
+    await act(user, bid)
+    const { held } = await import('../apps/api/trade')
+    expect(await held(db, user, 'TON')).toBe(700n)
+    await expect(act(user, { ...d('accept', bid.key), amt: '700' })).rejects.toThrow()
+    await act(user, d('reject', bid.key))
+    expect(await held(db, user, 'TON')).toBe(0n)
+    bid.key = randomUUID()
+    await act(user, bid)
+    const counter = { ...d('counter', bid.key), amt: '850' }
+    await act(owner, counter)
+    expect(await held(db, user, 'TON')).toBe(0n)
+    await expect(act(owner, { ...d('accept', bid.key), amt: '700' })).rejects.toThrow()
+    await expect(act(user, { ...d('accept', counter.key), amt: '700' })).rejects.toThrow()
+    await act(user, { ...d('accept', counter.key), amt: '850' })
+    expect(await bal(db, user, 'TON')).toBe(150n)
+    expect(await bal(db, owner, 'TON')).toBe(808n)
+    expect((await db.nft.findUniqueOrThrow({ where: { id } })).ownerId).toBe(user)
+  })
   it('Ручная передача отменяет бронь, обновляет флор и не трогает новый депозит', async () => {
     const { detach } = await import('../apps/ub/stock')
     const ref = { id: randomUUID(), ownerId: randomUUID(), msg: 45 },

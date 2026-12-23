@@ -3,7 +3,7 @@ const b = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['-
 try {
   const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
   await p.addInitScript(() => {
-    localStorage.dmConsent = '1.2'
+    localStorage.dmConsent = '1.3'
   })
   const errors = []
   p.on('pageerror', e => errors.push(e))

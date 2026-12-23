@@ -1,3 +1,4 @@
+import { notices } from './notices'
 import { expire, poll, recordFloors } from './floor'
 import { app } from './app'
 import { scan } from './ton'
@@ -15,4 +16,9 @@ check()
 setInterval(check, 60000)
 await app.listen({ host: '0.0.0.0', port: 3000 })
 void cycle()
+const deliver = async () => {
+  await run(notices())
+  setTimeout(deliver, 4000)
+}
+void deliver()
 if (process.env.REGISTER_WEBHOOK === '1') run(bot.api.setWebhook(cfg.WEB_URL + '/hook', { secret_token: cfg.HOOK_KEY }))

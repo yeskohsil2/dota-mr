@@ -17,11 +17,14 @@ enum State {
 }
 
 model User {
-  id    String   @id
-  name  String
-  photo String?
-  ntf   Boolean  @default(true)
-  at    DateTime @default(now())
+  dId      Int      @unique @default(autoincrement())
+  pub      Boolean  @default(false)
+  showcase String[] @default([])
+  id       String   @id
+  name     String
+  photo    String?
+  ntf      Boolean  @default(true)
+  at       DateTime @default(now())
 }
 
 model Wallet {
@@ -36,14 +39,14 @@ model Collection {
 
 model Nft {
   wdUntil DateTime?
-  id      String   @id
+  id      String    @id
   cId     String
   ownerId String
-  status  String   @default("HELD")
+  status  String    @default("HELD")
   msg     Int?
   attr    Json
   img     String
-  at      DateTime @default(now())
+  at      DateTime  @default(now())
 
   @@index([ownerId, status])
 }
@@ -131,6 +134,7 @@ model Offer {
 }
 
 model PriceHistory {
+  cutPct Int      @default(0)
   id     String   @id
   nId    String
   cId    String
@@ -171,7 +175,8 @@ model Charge {
 model Consent {
   uId String
   rev String
-  at DateTime @default(now())
+  at  DateTime @default(now())
+
   @@id([uId, rev])
 }
 
@@ -190,4 +195,57 @@ model Quote {
   at     DateTime @id
   seen   DateTime
   values Json
+}
+
+model Bid {
+  id      String   @id @default(uuid())
+  revId   String   @unique
+  lId     String
+  uId     String
+  seller  String
+  pr      BigInt
+  cur     String
+  counter Boolean  @default(false)
+  until   DateTime
+  bp      Int
+
+  @@unique([uId, lId])
+  @@index([seller, until])
+  @@index([lId])
+}
+
+model Rule {
+  id    String @id @default(uuid())
+  uId   String
+  cId   String
+  model String
+  bg    String
+  max   String
+  pct   Int
+
+  @@index([cId])
+  @@index([uId])
+}
+
+model Pulse {
+  id  String   @id @default(uuid())
+  op  String
+  nId String
+  cId String
+  cur String
+  pr  BigInt?
+  at  DateTime @default(now())
+
+  @@index([at])
+}
+
+model Notice {
+  id    String   @id @default(uuid())
+  uId   String
+  nId   String
+  msg   String
+  tries Int      @default(0)
+  at    DateTime @default(now())
+
+  @@index([at])
 }
